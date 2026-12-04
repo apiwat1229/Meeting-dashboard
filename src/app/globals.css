@@ -7851,3 +7851,16 @@ p {
   color: #c62828;
   cursor: pointer;
 }
+
+.announcement-item h4 {
+  margin-bottom: 0;
+}
+
+.announcement-item:hover h4 {
+  text-decoration: underline;
+}
+
+.announcement-view {
+  display: grid;
+  gap: 14px;
+}

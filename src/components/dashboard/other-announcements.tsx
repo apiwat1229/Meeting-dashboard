@@ -38,6 +38,7 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
   // null = closed, "new" = adding, otherwise the announcement being edited
   const [editing, setEditing] = useState<Announcement | "new" | null>(null);
   const [pending, setPending] = useState(false);
+  const [viewing, setViewing] = useState<Announcement | null>(null);
   const current = editing && editing !== "new" ? editing : null;
 
   async function run(action: () => Promise<{ ok: boolean; message: string }>) {
@@ -50,6 +51,7 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
       }
       toast.success(result.message);
       setEditing(null);
+      setViewing(null);
       router.refresh();
     } catch {
       toast.error("Something went wrong. Please try again.");
@@ -88,20 +90,41 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
                 role="listitem"
                 className="announcement-item"
                 key={announcement.id}
-                ariaLabel={`${announcement.topic}. Click to edit or right-click for actions.`}
+                ariaLabel={`${announcement.topic}. Click to view details or right-click for actions.`}
                 ariaHasPopup="dialog"
-                onActivate={() => setEditing(announcement)}
+                onActivate={() => setViewing(announcement)}
                 onEdit={() => setEditing(announcement)}
                 onDelete={() => remove(announcement)}
               >
                 <h4>{dashboardSectionNumbers.other}.{index + 1} {announcement.topic}</h4>
-                {announcement.detail && <AnnouncementDetail detail={announcement.detail} />}
-                {announcement.responsible && <small>Responsible: {announcement.responsible}</small>}
               </ContextMenu>
             ))}
           </ul>
         )}
       </Card>
+
+      <Dialog open={viewing !== null} onOpenChange={(open) => { if (!open && !pending) setViewing(null); }}>
+        <DialogContent className="detail-dialog-content announcement-dialog">
+          {viewing && (
+            <>
+              <div className="detail-dialog-header">
+                <div>
+                  <DialogTitle>{viewing.topic}</DialogTitle>
+                  <DialogDescription>{viewing.responsible ? `Responsible: ${viewing.responsible}` : "Announcement"}</DialogDescription>
+                </div>
+                <DialogClose className="icon-button project-tasks-close" aria-label="Close announcement"><X size={17} /></DialogClose>
+              </div>
+              <div className="announcement-view">
+                {viewing.detail ? <AnnouncementDetail detail={viewing.detail} /> : <p className="announcement-empty">No details</p>}
+                <div className="announcement-actions">
+                  <button type="button" className="announcement-delete" onClick={() => remove(viewing)} disabled={pending}>Delete</button>
+                  <Button type="button" onClick={() => { setEditing(viewing); setViewing(null); }} disabled={pending}>Edit</Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={editing !== null} onOpenChange={(open) => { if (!open && !pending) setEditing(null); }}>
         <DialogContent className="detail-dialog-content announcement-dialog">
