@@ -22,6 +22,7 @@ import { DailyRefresh } from "@/components/dashboard/daily-refresh";
 import { FullScreenToggle } from "@/components/dashboard/full-screen-toggle";
 import { TodayFocus } from "@/components/dashboard/today-focus";
 import { SystemStatusPanel } from "@/components/dashboard/system-status";
+import { OtherAnnouncements } from "@/components/dashboard/other-announcements";
 import { ProjectDailyUpdateDisplay } from "@/components/dashboard/project-subtasks";
 import { ProjectScheduleDate } from "@/components/dashboard/project-schedule-date";
 import { dashboardSectionNumbers } from "@/lib/dashboard-section-numbers";
@@ -376,6 +377,7 @@ export function Dashboard({
                 media: data.cctvMedia,
               }}
             />
+            <OtherAnnouncements announcements={data.announcements} />
           </section>
 
         </div>

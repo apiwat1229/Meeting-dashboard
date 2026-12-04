@@ -229,3 +229,15 @@ export const dashboardReportDays = pgTable("dashboard_report_days", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.departmentId, table.reportDate] })]);
+
+export const dashboardAnnouncements = pgTable("dashboard_announcements", {
+  id: serial("id").primaryKey(),
+  departmentId: integer("department_id").notNull().references(() => departments.id, { onDelete: "cascade" }),
+  topic: varchar("topic", { length: 180 }).notNull(),
+  detail: text("detail").notNull().default(""),
+  responsible: varchar("responsible", { length: 120 }).notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("dashboard_announcements_department_idx").on(table.departmentId, table.id),
+]);

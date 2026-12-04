@@ -5,4 +5,5 @@ export const dashboardSectionNumbers = {
   yesterdayActivities: 2,
   networkServer: 5,
   cctv: 6,
+  other: 7,
 } as const;
