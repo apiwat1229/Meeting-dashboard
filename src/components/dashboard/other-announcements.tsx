@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { deleteAnnouncementAction, saveAnnouncementAction } from "@/app/announcement-actions";
@@ -74,14 +74,18 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
   return (
     <>
       <Card className="summary-card summary-other-card">
-        <div className="announcement-header">
+        <ContextMenu
+          as="div"
+          className="announcement-header"
+          ariaLabel="Other announcements. Right-click to add."
+          ariaHasPopup="menu"
+          onCreate={() => setEditing("new")}
+          createLabel="Add task"
+        >
           <strong className="summary-breakdown-title">{dashboardSectionNumbers.other}. Other</strong>
-          <button type="button" className="announcement-add" aria-label="Add announcement" title="Add announcement" onClick={() => setEditing("new")}>
-            <Plus size={16} aria-hidden="true" />
-          </button>
-        </div>
+        </ContextMenu>
         {announcements.length === 0 ? (
-          <p className="announcement-empty">No announcements</p>
+          <p className="announcement-empty">No announcements · Right-click the title to add</p>
         ) : (
           <ul className="announcement-list">
             {announcements.map((announcement, index) => (
@@ -116,10 +120,6 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
               </div>
               <div className="announcement-view">
                 {viewing.detail ? <AnnouncementDetail detail={viewing.detail} /> : <p className="announcement-empty">No details</p>}
-                <div className="announcement-actions">
-                  <button type="button" className="announcement-delete" onClick={() => remove(viewing)} disabled={pending}>Delete</button>
-                  <Button type="button" onClick={() => { setEditing(viewing); setViewing(null); }} disabled={pending}>Edit</Button>
-                </div>
               </div>
             </>
           )}

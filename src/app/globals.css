@@ -7769,18 +7769,6 @@ p {
   line-height: var(--type-h2-line-height);
 }
 
-.announcement-add {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  color: var(--color-muted);
-  background: #fff;
-  cursor: pointer;
-}
-
 .announcement-empty {
   margin: 10px 0 0;
   color: var(--color-muted);
