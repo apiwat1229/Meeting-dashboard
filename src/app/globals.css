@@ -7852,3 +7852,21 @@ p {
   display: grid;
   gap: 14px;
 }
+
+.announcement-header {
+  cursor: pointer;
+}
+
+.announcement-header:hover .summary-breakdown-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.announcement-header:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.announcement-item:hover h4 {
+  text-underline-offset: 3px;
+}
