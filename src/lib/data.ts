@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { activities, cctvMeetingCases, dashboardSettings, issues, mediaAttachments, networkServiceStatuses, projectChangeHistory, projectTasks, projects } from "@/db/schema";
+import { activities, cctvMeetingCases, dashboardAnnouncements, dashboardSettings, issues, mediaAttachments, networkServiceStatuses, projectChangeHistory, projectTasks, projects } from "@/db/schema";
 import { dashboardSettingsId, ensureReportDate } from "@/lib/daily-reports";
 import { systemNetworkServiceKeys } from "@/lib/system-status";
 import { defaultCctvMeetings, defaultCctvRecorderItems, normalizeCctvRecorderItems } from "@/lib/cctv-operations";
@@ -186,6 +186,7 @@ export async function getDashboardData(reportDateKey: string, departmentId: numb
     cctvRecorderItems: defaultCctvRecorderItems,
     cctvMeetings: defaultCctvMeetings,
     cctvMeetingVisible: true,
+    cctvMeetingCasesVisible: true,
     updatedAt: new Date(),
   };
   const settings = settingsRows[0] ?? settingsDefaults;
@@ -232,7 +233,17 @@ export async function getDashboardData(reportDateKey: string, departmentId: numb
     };
   });
 
+  const announcements = await db.select({
+    id: dashboardAnnouncements.id,
+    topic: dashboardAnnouncements.topic,
+    detail: dashboardAnnouncements.detail,
+    responsible: dashboardAnnouncements.responsible,
+  }).from(dashboardAnnouncements)
+    .where(eq(dashboardAnnouncements.departmentId, departmentId))
+    .orderBy(asc(dashboardAnnouncements.id));
+
   return {
+    announcements,
     reportDateKey,
     departmentId,
     projects: dashboardProjects,

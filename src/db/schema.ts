@@ -179,6 +179,7 @@ export const dashboardSettings = pgTable("dashboard_settings", {
   cctvRecorderItems: jsonb("cctv_recorder_items").$type<CctvRecorderItem[]>().notNull().default(sql`'[{"id":"recorder-defective","name":"Status CCTV","quantity":0,"reason":"","media":[]},{"id":"recorder-waiting","name":"Waiting for repair","quantity":0,"reason":"","media":[]},{"id":"recorder-repairing","name":"Repairing CCTV","quantity":0,"reason":"","media":[]},{"id":"recorder-spare","name":"Spare CCTV","quantity":0,"reason":"","media":[]}]'::jsonb`),
   cctvMeetings: jsonb("cctv_meetings").$type<CctvMeeting[]>().notNull().default(sql`'[{"id":"cctv-meeting-2026-10-08","date":"2026-10-08","startTime":"13:00","endTime":"15:00","members":""}]'::jsonb`),
   cctvMeetingVisible: boolean("cctv_meeting_visible").notNull().default(true),
+  cctvMeetingCasesVisible: boolean("cctv_meeting_cases_visible").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -229,3 +230,15 @@ export const dashboardReportDays = pgTable("dashboard_report_days", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.departmentId, table.reportDate] })]);
+
+export const dashboardAnnouncements = pgTable("dashboard_announcements", {
+  id: serial("id").primaryKey(),
+  departmentId: integer("department_id").notNull().references(() => departments.id, { onDelete: "cascade" }),
+  topic: varchar("topic", { length: 180 }).notNull(),
+  detail: text("detail").notNull().default(""),
+  responsible: varchar("responsible", { length: 120 }).notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("dashboard_announcements_department_idx").on(table.departmentId, table.id),
+]);

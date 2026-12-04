@@ -30,6 +30,7 @@ type CctvOperationsProps = {
   cameraStatusCounts: { faulty: number; waiting: number; repairing: number };
   meetings: CctvMeeting[];
   meetingVisible: boolean;
+  meetingCasesVisible: boolean;
   meetingCases: CctvMeetingCase[];
   summary: { value: string | number; label: string; tone: "neutral" | "success" | "warning" | "danger"; detail?: string; ariaLabel: string };
   sectionNumber: number;
@@ -243,7 +244,7 @@ function RecorderMediaPreview({ attachment, onRemove, disabled = false, label = 
   );
 }
 
-export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatusCounts, meetings, meetingVisible, meetingCases, summary, sectionNumber, statusFields, onOpenStatus, saveStatus }: CctvOperationsProps) {
+export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatusCounts, meetings, meetingVisible, meetingCasesVisible, meetingCases, summary, sectionNumber, statusFields, onOpenStatus, saveStatus }: CctvOperationsProps) {
   const router = useRouter();
   const visibleRecorderItems = fixedRecorderItems(recorderItems, cameraStatusCounts);
   const [open, setOpen] = useState(false);
@@ -251,6 +252,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
   const [itemDrafts, setItemDrafts] = useState<CctvRecorderDraft[]>(() => visibleRecorderItems.map(toRecorderDraft));
   const [meetingDrafts, setMeetingDrafts] = useState<CctvMeeting[]>(meetings);
   const [meetingVisibleDraft, setMeetingVisibleDraft] = useState(meetingVisible);
+  const [casesVisibleDraft, setCasesVisibleDraft] = useState(meetingCasesVisible);
   const [meetingCaseDrafts, setMeetingCaseDrafts] = useState<CctvMeetingCaseDraft[]>(() => meetingCases.map((meetingCase) => ({ ...meetingCase, media: [...meetingCase.media], pendingFiles: [] })));
   const [casesOpen, setCasesOpen] = useState(false);
   const [caseImagePreview, setCaseImagePreview] = useState<{ url: string; alt: string; caseNumber: number; photoNumber: number } | null>(null);
@@ -264,6 +266,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
     setItemDrafts(visibleRecorderItems.map(toRecorderDraft));
     setFocusedItemId(focusId ?? null);
     setMeetingVisibleDraft(meetingVisible);
+    setCasesVisibleDraft(meetingCasesVisible);
     const nextMeetings = meetings.map((meeting) => ({ ...meeting }));
     if (nextMeetings.length === 0 || addMeeting) {
       nextMeetings.push({ id: crypto.randomUUID(), date: "", startTime: "13:00", endTime: "15:00", members: "" });
@@ -441,7 +444,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
         ],
       }));
       const formData = new FormData();
-      formData.set("cctvOperations", JSON.stringify({ recorderItems, meetings: meetingsToSave, meetingVisible: meetingVisibleDraft, meetingCases: meetingCasesWithMedia }));
+      formData.set("cctvOperations", JSON.stringify({ recorderItems, meetings: meetingsToSave, meetingVisible: meetingVisibleDraft, meetingCasesVisible: casesVisibleDraft, meetingCases: meetingCasesWithMedia }));
       const result = await saveCctvOperationsAction(formData);
       if (!result.ok) {
         await cleanupUploads();
@@ -564,7 +567,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
         </div>}
       </section>
 
-      {meetingVisible && <div className="cctv-case-summary">
+      {meetingCasesVisible && <div className="cctv-case-summary">
         <button type="button" className="cctv-case-summary-trigger" onClick={() => setCasesOpen(true)} aria-haspopup="dialog">
           <span className="cctv-case-summary-label">
             <ClipboardList size={15} aria-hidden="true" />
@@ -665,7 +668,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
                   />
                   <span>
                     <strong>Show CCTV Meeting on dashboard</strong>
-                    <small>Turn this off between monthly meetings. Meeting details and cases stay saved.</small>
+                    <small>Turn this off between monthly meetings. Meeting details stay saved.</small>
                   </span>
                 </label>
                 {meetingDrafts.length > 0 ? (
@@ -704,7 +707,7 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
                 <div className="cctv-manager-section-heading">
                   <div>
                     <h3>Meeting case summary</h3>
-                    <p>Meeting cases appear on the dashboard together with CCTV Meeting.</p>
+                    <p>Cases discussed in CCTV meetings.</p>
                   </div>
                   <Button
                     type="button"
@@ -717,6 +720,18 @@ export function CctvOperationsPanel({ reportDateKey, recorderItems, cameraStatus
                     <Plus size={15} aria-hidden="true" /> Add case
                   </Button>
                 </div>
+                <label className="cctv-visibility-toggle">
+                  <input
+                    type="checkbox"
+                    checked={casesVisibleDraft}
+                    onChange={(event) => setCasesVisibleDraft(event.currentTarget.checked)}
+                    disabled={pending}
+                  />
+                  <span>
+                    <strong>Show Meeting cases on dashboard</strong>
+                    <small>Turn this off to hide the cases. They stay saved.</small>
+                  </span>
+                </label>
                 {meetingCaseDrafts.length > 0 ? (
                   <div className="cctv-manager-cases">
                     {meetingCaseDrafts.map((meetingCase, index) => (

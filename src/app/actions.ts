@@ -392,6 +392,7 @@ const cctvOperationsSchema = z.object({
   meetings: z.array(cctvMeetingSchema).max(30),
   meetingCases: z.array(cctvMeetingCaseSchema).max(100),
   meetingVisible: z.boolean().default(true),
+  meetingCasesVisible: z.boolean().default(true),
 }).superRefine((data, context) => {
   const itemNames = data.recorderItems.map((item) => item.name.toLocaleLowerCase());
   if (new Set(itemNames).size !== itemNames.length) {
@@ -561,6 +562,7 @@ export async function saveCctvOperationsAction(formData: FormData): Promise<Muta
           cctvRecorderItems: parsed.data.recorderItems,
           cctvMeetings: parsed.data.meetings,
           cctvMeetingVisible: parsed.data.meetingVisible,
+          cctvMeetingCasesVisible: parsed.data.meetingCasesVisible,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -569,6 +571,7 @@ export async function saveCctvOperationsAction(formData: FormData): Promise<Muta
             cctvRecorderItems: parsed.data.recorderItems,
             cctvMeetings: parsed.data.meetings,
             cctvMeetingVisible: parsed.data.meetingVisible,
+            cctvMeetingCasesVisible: parsed.data.meetingCasesVisible,
             updatedAt: new Date(),
           },
         });
