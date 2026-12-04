@@ -179,6 +179,7 @@ export const dashboardSettings = pgTable("dashboard_settings", {
   cctvRecorderItems: jsonb("cctv_recorder_items").$type<CctvRecorderItem[]>().notNull().default(sql`'[{"id":"recorder-defective","name":"Status CCTV","quantity":0,"reason":"","media":[]},{"id":"recorder-waiting","name":"Waiting for repair","quantity":0,"reason":"","media":[]},{"id":"recorder-repairing","name":"Repairing CCTV","quantity":0,"reason":"","media":[]},{"id":"recorder-spare","name":"Spare CCTV","quantity":0,"reason":"","media":[]}]'::jsonb`),
   cctvMeetings: jsonb("cctv_meetings").$type<CctvMeeting[]>().notNull().default(sql`'[{"id":"cctv-meeting-2026-10-08","date":"2026-10-08","startTime":"13:00","endTime":"15:00","members":""}]'::jsonb`),
   cctvMeetingVisible: boolean("cctv_meeting_visible").notNull().default(true),
+  cctvMeetingCasesVisible: boolean("cctv_meeting_cases_visible").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

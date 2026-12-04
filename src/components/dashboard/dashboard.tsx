@@ -373,6 +373,7 @@ export function Dashboard({
                 recorderItems: data.settings.cctvRecorderItems,
                 meetings: data.settings.cctvMeetings,
                 meetingVisible: data.settings.cctvMeetingVisible,
+                meetingCasesVisible: data.settings.cctvMeetingCasesVisible,
                 meetingCases: data.cctvMeetingCases,
                 media: data.cctvMedia,
               }}

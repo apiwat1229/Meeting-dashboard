@@ -186,6 +186,7 @@ export async function getDashboardData(reportDateKey: string, departmentId: numb
     cctvRecorderItems: defaultCctvRecorderItems,
     cctvMeetings: defaultCctvMeetings,
     cctvMeetingVisible: true,
+    cctvMeetingCasesVisible: true,
     updatedAt: new Date(),
   };
   const settings = settingsRows[0] ?? settingsDefaults;

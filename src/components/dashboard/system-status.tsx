@@ -40,6 +40,7 @@ type CctvSettings = {
   recorderItems: CctvRecorderItem[];
   meetings: CctvMeeting[];
   meetingVisible: boolean;
+  meetingCasesVisible: boolean;
   meetingCases: CctvMeetingCase[];
   media: Array<{ id: number; url: string }>;
 };
@@ -340,6 +341,7 @@ export function SystemStatusPanel({ networkServices, cctv, reportDateKey }: { ne
           }}
           meetings={cctv.meetings}
           meetingVisible={cctv.meetingVisible}
+          meetingCasesVisible={cctv.meetingCasesVisible}
           meetingCases={cctv.meetingCases}
           summary={cctvSummary}
           sectionNumber={dashboardSectionNumbers.cctv}
