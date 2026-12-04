@@ -7844,10 +7844,6 @@ p {
   margin-bottom: 0;
 }
 
-.announcement-item:hover h4 {
-  text-decoration: underline;
-}
-
 .announcement-view {
   display: grid;
   gap: 14px;
@@ -7865,8 +7861,4 @@ p {
 .announcement-header:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-.announcement-item:hover h4 {
-  text-underline-offset: 3px;
 }
