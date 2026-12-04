@@ -84,9 +84,7 @@ export function OtherAnnouncements({ announcements }: { announcements: Announcem
         >
           <strong className="summary-breakdown-title">{dashboardSectionNumbers.other}. Other</strong>
         </ContextMenu>
-        {announcements.length === 0 ? (
-          <p className="announcement-empty">No announcements · Right-click the title to add</p>
-        ) : (
+        {announcements.length > 0 && (
           <ul className="announcement-list">
             {announcements.map((announcement, index) => (
               <ContextMenu

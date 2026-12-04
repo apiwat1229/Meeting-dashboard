@@ -7781,13 +7781,9 @@ p {
 }
 
 .announcement-item {
-  padding: 10px 0;
+  padding: 7px 0;
   cursor: pointer;
   overflow-wrap: anywhere;
-}
-
-.announcement-item + .announcement-item {
-  border-top: 1px solid var(--color-border);
 }
 
 .announcement-item h4 {
