@@ -117,7 +117,16 @@ type ProjectData = {
   today: string;
   startDate: string | null;
   endDate: string | null;
+  overallEndDate?: string | null;
+  priority?: "HIGH" | "MEDIUM" | "LOW" | null;
 };
+
+const projectPriorityOptions = [
+  { value: "NONE", label: "No priority" },
+  { value: "HIGH", label: "High" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "LOW", label: "Low" },
+];
 
 type NewProjectSubtask = {
   id: string;
@@ -173,6 +182,12 @@ function ProjectFormFields({ project, tasks, yesterday, today, onYesterdayChange
           <div className="field-pair date-field-pair">
             <DatePickerField label="Start Date" name="startDate" defaultValue={project?.startDate ?? null} />
             <DatePickerField label="End Date" name="endDate" defaultValue={project?.endDate ?? null} />
+          </div>
+          <div className="field-pair date-field-pair">
+            <label className="field-label">Priority
+              <ComboboxSelect name="priority" options={projectPriorityOptions} defaultValue={project?.priority ?? "NONE"} />
+            </label>
+            <DatePickerField label="Overall finish date" name="overallEndDate" defaultValue={project?.overallEndDate ?? null} />
           </div>
         </section>
         {!project && showCreateExtras && (

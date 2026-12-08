@@ -42,9 +42,11 @@ const projectDateSchema = z.string().trim().refine((value) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, "Enter a valid date.").transform((value) => value || null);
 
+const projectPrioritySchema = z.enum(["NONE", "HIGH", "MEDIUM", "LOW"]).transform((value) => value === "NONE" ? null : value);
+
 type MutationResult = { ok: boolean; message: string };
 
-type ProjectTrackedField = "name" | "status" | "progress" | "yesterday" | "today" | "startDate" | "endDate";
+type ProjectTrackedField = "name" | "status" | "progress" | "yesterday" | "today" | "startDate" | "endDate" | "priority" | "overallEndDate";
 type ProjectChangeValues = Partial<Pick<typeof projects.$inferInsert, ProjectTrackedField>>;
 
 async function updateProjectWithHistory(id: number, reportDate: string, departmentId: number, values: ProjectChangeValues) {
@@ -60,6 +62,8 @@ async function updateProjectWithHistory(id: number, reportDate: string, departme
       today: current.today,
       startDate: current.startDate,
       endDate: current.endDate,
+      priority: current.priority,
+      overallEndDate: current.overallEndDate,
     };
     const nextValues = values as Partial<Record<ProjectTrackedField, string | number | null>>;
     const newlySetDates = (Object.keys(values) as ProjectTrackedField[]).filter((field) =>
@@ -635,6 +639,8 @@ export async function createProjectAction(formData: FormData): Promise<MutationR
       today: z.string().trim().max(500),
       startDate: projectDateSchema,
       endDate: projectDateSchema,
+      overallEndDate: projectDateSchema,
+      priority: projectPrioritySchema,
       progress: z.coerce.number().int().min(0).max(100),
     })
     .refine((values) => !values.startDate || !values.endDate || values.startDate <= values.endDate, {
@@ -648,6 +654,8 @@ export async function createProjectAction(formData: FormData): Promise<MutationR
       today: formData.get("today") ?? "",
       startDate: formData.get("startDate") ?? "",
       endDate: formData.get("endDate") ?? "",
+      overallEndDate: formData.get("overallEndDate") ?? "",
+      priority: formData.get("priority") ?? "NONE",
       progress: formData.get("progress"),
     });
 
@@ -711,6 +719,8 @@ export async function updateProjectAction(formData: FormData): Promise<MutationR
       today: z.string().trim().max(500),
       startDate: projectDateSchema,
       endDate: projectDateSchema,
+      overallEndDate: projectDateSchema,
+      priority: projectPrioritySchema,
     })
     .refine((values) => !values.startDate || !values.endDate || values.startDate <= values.endDate, {
       path: ["endDate"],
@@ -725,6 +735,8 @@ export async function updateProjectAction(formData: FormData): Promise<MutationR
       today: formData.get("today") ?? "",
       startDate: formData.get("startDate") ?? "",
       endDate: formData.get("endDate") ?? "",
+      overallEndDate: formData.get("overallEndDate") ?? "",
+      priority: formData.get("priority") ?? "NONE",
     });
 
   if (!parsed.success) return invalidFormResult;

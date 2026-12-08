@@ -1548,8 +1548,8 @@ p {
 .project-table th:nth-child(1) { width: 23%; }
 .project-table th:nth-child(2) { width: auto; }
 .project-table th:nth-child(3) { width: auto; }
-.project-table th:nth-child(4) { width: 190px; }
-.project-table th:nth-child(5) { width: 8%; }
+.project-table th:nth-child(4) { width: 210px; }
+.project-table th:nth-child(5) { width: 200px; }
 
 .project-header th {
   padding: 3px 9px 8px;
@@ -7857,4 +7857,116 @@ p {
 .announcement-header:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.project-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 0 0 2px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.project-priority-high { color: #b91c1c; background: #fee2e2; border-color: #fca5a5; }
+.project-priority-medium { color: #a16207; background: #fef3c7; border-color: #fcd34d; }
+.project-priority-low { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
+
+.project-table .project-task-schedule {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  font-size: 15px;
+}
+
+.project-task-schedule-range {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.project-task-schedule-start { color: var(--color-muted); }
+.project-task-schedule-range strong { color: #000; font-weight: 700; }
+
+.project-task-schedule-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-task-schedule-meta del {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.project-due-pill {
+  padding: 1px 9px;
+  border-radius: 999px;
+  color: #1d4ed8;
+  background: #dbeafe;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-due-soon { color: #a16207; background: #fef3c7; }
+.project-due-overdue { color: #b91c1c; background: #fee2e2; }
+
+.project-overall {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.project-overall-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-overall-percent {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.project-overall-percent.status-success { color: var(--color-success); }
+.project-overall-percent.status-danger { color: var(--color-danger); }
+.project-overall-percent.status-warning { color: #a16207; }
+.project-overall-percent.status-info { color: #2563eb; }
+
+.project-overall-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.project-overall-success { color: #15803d; background: #dcfce7; }
+.project-overall-rescheduled { color: #6d28d9; background: #ede9fe; }
+.project-overall-danger { color: #b91c1c; background: #fee2e2; }
+.project-overall-warning { color: #a16207; background: #fef3c7; }
+.project-overall-info { color: #1d4ed8; background: #dbeafe; }
+
+.project-overall-finish {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+.project-table .project-header th:nth-child(4),
+.project-table .project-header th:nth-child(5) {
+  text-align: left;
+}
+
+.dashboard-content .summary-systems-card .summary-breakdown-item > span.system-health-label,
+.dashboard-content .summary-systems-card .summary-breakdown-item > span.cctv-status-label {
+  justify-self: center;
+  padding: 2px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }

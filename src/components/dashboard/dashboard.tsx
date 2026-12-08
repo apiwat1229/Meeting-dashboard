@@ -1,8 +1,6 @@
 import {
   Building2,
   CircleAlert,
-  CirclePlay,
-  Flag,
   FolderKanban,
   ListTodo,
   LogOut,
@@ -24,7 +22,7 @@ import { TodayFocus } from "@/components/dashboard/today-focus";
 import { SystemStatusPanel } from "@/components/dashboard/system-status";
 import { OtherAnnouncements } from "@/components/dashboard/other-announcements";
 import { ProjectDailyUpdateDisplay } from "@/components/dashboard/project-subtasks";
-import { ProjectScheduleDate } from "@/components/dashboard/project-schedule-date";
+import { ProjectTaskSchedule } from "@/components/dashboard/project-task-schedule";
 import { dashboardSectionNumbers } from "@/lib/dashboard-section-numbers";
 import type { DepartmentSummary } from "@/lib/dashboard-scope";
 import { formatProjectDate } from "@/lib/project-dates";
@@ -69,9 +67,7 @@ function SummaryBreakdown({
   );
 }
 
-function ProjectRow({ project, tasks, index, dateChanges }: { project: DashboardData["projects"][number]; tasks: DashboardData["projectTasks"]; index: number; dateChanges: ProjectDateChange[] }) {
-  const startDateLabel = project.startDate ? formatProjectDate(project.startDate) : "—";
-  const endDateLabel = project.endDate ? formatProjectDate(project.endDate) : "—";
+function ProjectRow({ project, tasks, index, dateChanges, reportDateKey }: { project: DashboardData["projects"][number]; tasks: DashboardData["projectTasks"]; index: number; dateChanges: ProjectDateChange[]; reportDateKey: string }) {
   const isRescheduled = project.isRescheduled;
   const scheduleLabel = project.status === "DELAY"
       ? "Delayed"
@@ -79,7 +75,11 @@ function ProjectRow({ project, tasks, index, dateChanges }: { project: Dashboard
         ? "Needs attention"
         : project.status === "FINISH"
           ? "Complete"
-          : "On schedule";
+          : isRescheduled
+            ? "Rescheduled"
+            : "On Schedule";
+  const scheduleTone = isRescheduled && project.status !== "DELAY" && project.status !== "FINISH" ? "rescheduled" : projectProgressTone(project.status);
+  const priorityLabel = project.priority === "HIGH" ? "High Priority" : project.priority === "MEDIUM" ? "Medium Priority" : project.priority === "LOW" ? "Low Priority" : null;
 
   return (
     <ProjectEditor project={project} tasks={tasks}>
@@ -88,36 +88,26 @@ function ProjectRow({ project, tasks, index, dateChanges }: { project: Dashboard
           <span className="project-index">{dashboardSectionNumbers.activeProjects}.{index + 1}</span>
           <span className="project-name-label">{project.name}</span>
         </div>
+        {priorityLabel && <span className={`project-priority-badge project-priority-${project.priority?.toLowerCase()}`}>{priorityLabel}</span>}
       </td>
       <td><ProjectDailyUpdateDisplay projectName={project.name} title="Yesterday" value={project.yesterday} /></td>
       <td><ProjectDailyUpdateDisplay projectName={project.name} title="Today" value={project.today} /></td>
       <td>
-        <div
-          className="project-schedule-range type-caption"
-          role="group"
-          aria-label={`Start date: ${project.startDate ? startDateLabel : "not set"}; End date: ${project.endDate ? endDateLabel : "not set"}`}
-        >
-          <ProjectScheduleDate
-            dateKey={project.startDate}
-            changes={dateChanges.filter((change) => change.field === "startDate")}
-            label="Start"
-            icon="start"
-          />
-          <ProjectScheduleDate
-            dateKey={project.endDate}
-            changes={dateChanges.filter((change) => change.field === "endDate")}
-            label="Finish"
-            icon="finish"
-          />
-        </div>
+        <ProjectTaskSchedule
+          startDate={project.startDate}
+          endDate={project.endDate}
+          endChanges={dateChanges.filter((change) => change.field === "endDate")}
+          reportDateKey={reportDateKey}
+          finished={project.status === "FINISH"}
+        />
       </td>
       <td>
-        <div className="project-progress-cell">
-          <span className={`project-progress-indicator status-${projectProgressTone(project.status)}`} aria-label={`${scheduleLabel}${isRescheduled ? "; schedule revised" : ""}; progress ${project.progress}%`} title={scheduleLabel}>
-            <span className="project-progress-dot" aria-hidden="true" />
-            <span>{project.progress}%</span>
+        <div className="project-overall">
+          <span className="project-overall-main">
+            <strong className={`project-overall-percent status-${projectProgressTone(project.status)}`} aria-label={`Progress ${project.progress}%`}>{project.progress}%</strong>
+            <span className={`project-overall-pill project-overall-${scheduleTone}`}>{scheduleLabel}</span>
           </span>
-          {isRescheduled && <span className="project-reschedule-badge" title="The project schedule has changed">Rescheduled</span>}
+          {project.overallEndDate && <span className="project-overall-finish">Finish: {formatProjectDate(project.overallEndDate)}</span>}
         </div>
       </td>
     </ProjectEditor>
@@ -165,13 +155,10 @@ function ProjectSection({ data }: { data: DashboardData }) {
                 <th scope="col">Yesterday Task<ColumnResizeHandle index={1} label="Yesterday Task" /></th>
                 <th scope="col">Today Task<ColumnResizeHandle index={2} label="Today Task" /></th>
                 <th scope="col">
-                  <span className="project-schedule-heading">
-                    <span><CirclePlay className="project-schedule-heading-icon" aria-hidden="true" /> Start</span>
-                    <span><Flag className="project-schedule-heading-icon" aria-hidden="true" /> Finish</span>
-                  </span>
-                  <ColumnResizeHandle index={3} label="Start and Finish" />
+                  Task Schedule
+                  <ColumnResizeHandle index={3} label="Task Schedule" />
                 </th>
-                <th scope="col">Progress</th>
+                <th scope="col">Overall Project</th>
               </tr>
             </thead>
             <tbody className="project-body">
@@ -182,6 +169,7 @@ function ProjectSection({ data }: { data: DashboardData }) {
                   tasks={data.projectTasks.filter((task) => task.projectId === project.id)}
                   index={index}
                   dateChanges={data.projectDateChanges.filter((change) => change.projectSeriesId === project.projectSeriesId)}
+                  reportDateKey={data.reportDateKey}
                 />
               ))}
               {data.projects.length === 0 && (
