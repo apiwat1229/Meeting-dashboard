@@ -7984,3 +7984,9 @@ p {
 .project-table .project-overall-main {
   justify-content: center;
 }
+
+.project-table .project-header th,
+.project-table .project-header th:nth-child(4),
+.project-table .project-header th:nth-child(5) {
+  text-align: center;
+}
