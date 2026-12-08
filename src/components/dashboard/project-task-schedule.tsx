@@ -35,7 +35,7 @@ export function ProjectTaskSchedule({ startDate, endDate, endChanges, reportDate
       </div>
       {(previousEnd || (dueLabel && !finished)) && (
         <div className="project-task-schedule-meta">
-          {previousEnd && <del>{formatScheduleDate(previousEnd, true)}</del>}
+          {previousEnd ? <del>{formatScheduleDate(previousEnd, true)}</del> : <span aria-hidden="true" />}
           {dueLabel && !finished && <span className={`project-due-pill${dueTone ? ` project-due-${dueTone}` : ""}`}>{dueLabel}</span>}
         </div>
       )}

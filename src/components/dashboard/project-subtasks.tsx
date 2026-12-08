@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ListTodo, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ListTodo, Pencil, Plus, Trash2, X } from "lucide-react";
 import { createProjectTaskAction, deleteProjectTaskAction, updateProjectDailyAction, updateProjectTaskAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -35,8 +35,17 @@ function dailyUpdateTaskIds(value: string, tasks: Array<Pick<ProjectTask, "id" |
   });
 }
 
-export function ProjectDailyUpdateDisplay({ projectName, title, value }: { projectName: string; title: "Yesterday" | "Today"; value: string }) {
+export function ProjectDailyUpdateDisplay({ projectName, title, value, tasks = [] }: {
+  projectName: string;
+  title: "Yesterday" | "Today";
+  value: string;
+  tasks?: Array<{ title: string; status: string }>;
+}) {
   const lines = value.split(/\r?\n/).filter(Boolean);
+  // A line is done when the subtask with the same title is DONE (duplicates are matched in order).
+  const statusesByTitle = new Map<string, string[]>();
+  for (const task of tasks) statusesByTitle.set(task.title, [...(statusesByTitle.get(task.title) ?? []), task.status]);
+  const doneLines = lines.map((line) => statusesByTitle.get(line)?.shift() === "DONE");
 
   return (
     <div className="project-daily-update-picker">
@@ -49,7 +58,9 @@ export function ProjectDailyUpdateDisplay({ projectName, title, value }: { proje
           <span className="project-daily-update-picker-text project-daily-update-bulleted">
             {lines.map((label, lineIndex) => (
               <span className="project-daily-update-picker-line" key={`${lineIndex}-${label}`}>
-                <span className="project-daily-update-marker" aria-hidden="true" />
+                {doneLines[lineIndex]
+                  ? <Check className="project-daily-update-done" size={16} strokeWidth={3} aria-label="Done" />
+                  : <span className="project-daily-update-marker" aria-hidden="true" />}
                 <span className="project-daily-update-picker-label">{label}</span>
               </span>
             ))}

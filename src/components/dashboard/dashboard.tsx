@@ -90,8 +90,8 @@ function ProjectRow({ project, tasks, index, dateChanges, reportDateKey }: { pro
         </div>
         {priorityLabel && <span className={`project-priority-badge project-priority-${project.priority?.toLowerCase()}`}>{priorityLabel}</span>}
       </td>
-      <td><ProjectDailyUpdateDisplay projectName={project.name} title="Yesterday" value={project.yesterday} /></td>
-      <td><ProjectDailyUpdateDisplay projectName={project.name} title="Today" value={project.today} /></td>
+      <td><ProjectDailyUpdateDisplay projectName={project.name} title="Yesterday" value={project.yesterday} tasks={tasks} /></td>
+      <td><ProjectDailyUpdateDisplay projectName={project.name} title="Today" value={project.today} tasks={tasks} /></td>
       <td>
         <ProjectTaskSchedule
           startDate={project.startDate}

@@ -8028,3 +8028,23 @@ p {
 .project-table .project-header th + th {
   border-left: 1px solid var(--color-border);
 }
+
+.project-daily-update-bulleted .project-daily-update-done {
+  width: 16px;
+  height: 16px;
+  margin: 0 -5px 0 -5px;
+  align-self: start;
+  margin-top: calc(0.675em - 8px);
+  color: #16a34a;
+}
+
+.project-daily-update-bulleted .project-daily-update-picker-line {
+  grid-template-columns: 6px minmax(0, 1fr);
+}
+
+.project-table .project-task-schedule-meta {
+  display: grid;
+  grid-template-columns: 98px auto;
+  align-items: center;
+  column-gap: 8px;
+}
