@@ -7900,8 +7900,9 @@ p {
 }
 
 .project-task-schedule-meta del {
-  color: var(--color-muted);
+  color: #f87171;
   font-size: 14px;
+  text-decoration-line: line-through;
 }
 
 .project-due-pill {
@@ -7969,4 +7970,17 @@ p {
   padding: 2px 16px;
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.project-table .project-header th:nth-child(5) {
+  text-align: center;
+}
+
+.project-table .project-overall {
+  justify-items: center;
+  text-align: center;
+}
+
+.project-table .project-overall-main {
+  justify-content: center;
 }
