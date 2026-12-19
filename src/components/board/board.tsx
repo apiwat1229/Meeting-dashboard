@@ -2,7 +2,7 @@
 
 import { ActionIcon, Anchor, Badge, Box, Button, Container, Group, Modal, Paper, Progress, Select, SimpleGrid, Stack, Table, Text, Title, Tooltip, UnstyledButton } from "@mantine/core";
 import { DatePickerInput } from "@mantine/dates";
-import { Building2, Check, LogOut, Maximize2, Minimize2, Pencil, Plus, Sunrise, Users } from "lucide-react";
+import { Building2, CalendarDays, Check, LogOut, Maximize2, Minimize2, Pencil, Plus, Sunrise, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, useState, type ReactNode } from "react";
 import { logoutAction } from "@/app/auth-actions";
@@ -14,6 +14,7 @@ import {
   ActivityForm, AnnouncementForm, CctvForm, FocusForm, NetworkForm, ProjectForm, isLateTask, textLines,
   type BoardActivity, type BoardAnnouncement, type BoardData, type BoardProject, type BoardTask,
 } from "./forms";
+import { CaseDetails, MeetingsForm, type BoardCase } from "./meetings-form";
 import { StartDayForm } from "./start-day-form";
 
 type Editing =
@@ -23,6 +24,8 @@ type Editing =
   | { kind: "focus" }
   | { kind: "network" }
   | { kind: "cctv" }
+  | { kind: "meetings" }
+  | { kind: "case"; meetingCase: BoardCase }
   | { kind: "announcement"; announcement: BoardAnnouncement | null };
 
 function editingTitle(editing: Editing | null) {
@@ -33,6 +36,8 @@ function editingTitle(editing: Editing | null) {
     case "focus": return "Today’s Focus";
     case "network": return "Network & Server";
     case "cctv": return "CCTV";
+    case "meetings": return "CCTV meetings and cases";
+    case "case": return "CCTV case";
     case "announcement": return editing.announcement ? "Edit announcement" : "Add announcement";
     default: return "";
   }
@@ -44,6 +49,11 @@ function projectStatus(project: BoardProject) {
   if (project.status === "ATTENTION") return { label: "Needs attention", color: "yellow.9" };
   if (project.isRescheduled) return { label: "Rescheduled", color: "violet" };
   return { label: "On schedule", color: "green" };
+}
+
+// Icon-only so the projected page stays quiet; the name shows on hover and to screen readers.
+function IconButton({ label, icon, variant = "light", onClick }: { label: string; icon: ReactNode; variant?: "light" | "filled"; onClick: () => void }) {
+  return <Tooltip label={label}><ActionIcon variant={variant} size={34} aria-label={label} onClick={onClick}>{icon}</ActionIcon></Tooltip>;
 }
 
 function Section({ title, beside, action, children }: { title: string; beside?: ReactNode; action?: ReactNode; children: ReactNode }) {
@@ -109,7 +119,7 @@ function DailyLines({ value, tasks, lateTasks, reportDate }: { value: string; ta
 }
 
 function Numbered({ section, items, empty }: { section: number; items: ReactNode[]; empty: string }) {
-  if (items.length === 0) return <Text c="dimmed">{empty}</Text>;
+  if (items.length === 0) return empty === "" ? null : <Text c="dimmed">{empty}</Text>;
   return (
     <Stack gap={8}>
       {items.map((item, index) => (
@@ -162,7 +172,7 @@ function ProjectRow({ project, index, data, onEdit }: { project: BoardProject; i
         <Progress value={project.progress} color={status.color} mt={6} aria-label={`${project.name} progress`} />
         {project.overallEndDate && <Text c="dimmed" fz={15} mt={6}>Finish {formatScheduleDate(project.overallEndDate, true)}</Text>}
       </Table.Td>
-      <Table.Td><Tooltip label="Edit project"><ActionIcon variant="light" size="lg" aria-label={`Edit ${project.name}`} onClick={onEdit}><Pencil size={17} /></ActionIcon></Tooltip></Table.Td>
+      <Table.Td><IconButton label={`Edit ${project.name}`} icon={<Pencil size={17} />} onClick={onEdit} /></Table.Td>
     </Table.Tr>
   );
 }
@@ -222,7 +232,7 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
     ["being installed", settings.cameraInstallingCount],
   ] as const).filter(([, count]) => count > 0);
   const cctvState = settings.cameraCount === 0 ? "unknown" : cameraIssues.length > 0 ? "issue" : "ok";
-  const editButton = (next: Editing) => <Button variant="light" size="sm" leftSection={<Pencil size={15} />} aria-label={`Edit ${editingTitle(next)}`} onClick={() => setEditing(next)}>Edit</Button>;
+  const editButton = (next: Editing) => <IconButton label={`Edit ${editingTitle(next)}`} icon={<Pencil size={17} />} onClick={() => setEditing(next)} />;
 
   return (
     <Box component="main" bg="gray.0" mih="100vh" c="navy.9">
@@ -248,7 +258,7 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
           <Section
             title="1. Active Projects"
             beside={<Group gap={8}><CountBox count={active} label="Projects" color="navy.9" /><CountBox count={delayed} label="Delayed" color="red.7" /><CountBox count={active - delayed} label="Ongoing" color="green.7" /></Group>}
-            action={<Group gap="lg"><StatusLegend /><Group gap="sm">{reportDateKey === today && <Button variant="light" leftSection={<Sunrise size={17} />} onClick={() => setEditing({ kind: "start-day" })}>Start new day</Button>}<Button leftSection={<Plus size={17} />} onClick={() => setEditing({ kind: "project", project: null })}>Add project</Button></Group></Group>}
+            action={<Group gap="lg"><StatusLegend /><Group gap="sm">{reportDateKey === today && <IconButton label="Start new day" icon={<Sunrise size={18} />} onClick={() => setEditing({ kind: "start-day" })} />}<IconButton label="Add project" variant="filled" icon={<Plus size={18} />} onClick={() => setEditing({ kind: "project", project: null })} /></Group></Group>}
           >
             <Table.ScrollContainer minWidth={1100}>
               <Table withColumnBorders verticalSpacing="md" horizontalSpacing="md" layout="fixed" highlightOnHover>
@@ -275,7 +285,7 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
                 {abnormal.map((service) => <div key={service.id}><Text fw={700} fz={18} c="red.8">{service.label}: {service.reason}</Text><Text fz={17}>{service.detail}</Text></div>)}
               </Health>
             </Section>
-            <Section title="6. CCTV" action={editButton({ kind: "cctv" })}>
+            <Section title="6. CCTV" action={<Group gap="xs"><IconButton label="CCTV meetings and cases" icon={<CalendarDays size={17} />} onClick={() => setEditing({ kind: "meetings" })} />{editButton({ kind: "cctv" })}</Group>}>
               <Health state={cctvState} summary={`${settings.cameraCount} cameras`}>
                 {cameraIssues.length > 0 && <Text fz={18}>{cameraIssues.map(([label, count]) => `${count} ${label}`).join(", ")}</Text>}
                 {settings.cameraFaultyCount > 0 && <Text fz={17}>{settings.cameraFaultReason}</Text>}
@@ -285,23 +295,25 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
                     {meeting.members && <Text fz={17}>{meeting.members}</Text>}
                   </div>
                 ))}
-                {settings.cctvMeetingCasesVisible && data.cctvMeetingCases.map((meetingCase) => <Line key={meetingCase.id} done={false}>{meetingCase.title}</Line>)}
+                {settings.cctvMeetingCasesVisible && <Numbered section={6} empty="" items={data.cctvMeetingCases.map((meetingCase) => <UnstyledButton key={meetingCase.id} fz={18} c="navy.7" td="underline" onClick={() => setEditing({ kind: "case", meetingCase })}>{meetingCase.title}</UnstyledButton>)} />}
               </Health>
             </Section>
-            <Section title="7. Other" action={<Button variant="light" size="sm" leftSection={<Plus size={15} />} aria-label="Add announcement" onClick={() => setEditing({ kind: "announcement", announcement: null })}>Add</Button>}>
+            <Section title="7. Other" action={<IconButton label="Add announcement" icon={<Plus size={18} />} onClick={() => setEditing({ kind: "announcement", announcement: null })} />}>
               <Numbered section={7} empty="No announcements" items={announcements.map((announcement) => <UnstyledButton key={announcement.id} fz={18} c="navy.7" td="underline" onClick={() => setEditing({ kind: "announcement", announcement })}>{announcement.topic}</UnstyledButton>)} />
             </Section>
           </SimpleGrid>
         </Stack>
       </Container>
 
-      <Modal opened={editing !== null} onClose={close} closeOnClickOutside={false} title={<Text span fw={700} fz={20}>{editingTitle(editing)}</Text>} size={editing?.kind === "project" || editing?.kind === "start-day" ? 1060 : "lg"}>
+      <Modal opened={editing !== null} onClose={close} closeOnClickOutside={false} title={<Text span fw={700} fz={20}>{editingTitle(editing)}</Text>} size={editing && ["project", "start-day", "meetings"].includes(editing.kind) ? 1060 : editing?.kind === "case" ? 900 : "lg"}>
         {editing?.kind === "start-day" && <StartDayForm projects={projects.filter((project) => project.status !== "FINISH")} tasks={projectTasks} previousToday={previousToday} onClose={close} />}
         {editing?.kind === "project" && <ProjectForm project={editing.project} tasks={projectTasks.filter((task) => task.projectId === editing.project?.id)} reportDate={reportDateKey} onClose={close} />}
         {editing?.kind === "activities" && <ActivityForm section={editing.section} activities={activitiesIn(editing.section)} onClose={close} />}
         {editing?.kind === "focus" && <FocusForm projects={projects} tasks={projectTasks} projectIds={settings.focusProjectIds} taskIds={settings.focusTaskIds} notes={settings.focusNotes} onClose={close} />}
         {editing?.kind === "network" && <NetworkForm services={networkServices} onClose={close} />}
         {editing?.kind === "cctv" && <CctvForm settings={settings} onClose={close} />}
+        {editing?.kind === "meetings" && <MeetingsForm settings={settings} meetingCases={data.cctvMeetingCases} reportDate={reportDateKey} onClose={close} />}
+        {editing?.kind === "case" && <CaseDetails meetingCase={editing.meetingCase} />}
         {editing?.kind === "announcement" && <AnnouncementForm announcement={editing.announcement} onClose={close} />}
       </Modal>
     </Box>
