@@ -144,7 +144,7 @@ function ProjectSection({ data }: { data: DashboardData }) {
             <span className="project-legend-item"><span className="project-legend-swatch legend-in-progress" aria-hidden="true" />On schedule</span>
             <span className="project-legend-item"><span className="project-legend-swatch legend-rescheduled" aria-hidden="true" />Rescheduled</span>
             <span className="project-legend-item"><span className="project-legend-swatch legend-delay" aria-hidden="true" />Delayed</span>
-            <span className="project-legend-item"><span className="project-legend-swatch legend-finish" aria-hidden="true" />Early</span>
+            <span className="project-legend-item"><span className="project-legend-swatch legend-finish" aria-hidden="true" />Complete</span>
           </div>
         </div>
         <div className="project-table-scroll">

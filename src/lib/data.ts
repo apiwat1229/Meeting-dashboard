@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-or
 import { db } from "@/db";
 import { activities, cctvMeetingCases, dashboardAnnouncements, dashboardSettings, issues, mediaAttachments, networkServiceStatuses, projectChangeHistory, projectTasks, projects } from "@/db/schema";
 import { dashboardSettingsId, ensureReportDate } from "@/lib/daily-reports";
+import { shiftDateKey } from "@/lib/date-key";
 import { systemNetworkServiceKeys } from "@/lib/system-status";
 import { defaultCctvMeetings, defaultCctvRecorderItems, normalizeCctvRecorderItems } from "@/lib/cctv-operations";
 
@@ -18,6 +19,13 @@ function getEffectiveProjectStatus<T extends { status: string; progress: number;
   // Clear a previously stored delay once a revised target date is back on schedule.
   if (isRescheduled && project.status === "DELAY") return "ON_TRACK" as T["status"];
   return project.status;
+}
+
+// What each project planned for "today" in the report before this one, keyed by project series.
+export async function getPreviousToday(reportDateKey: string, departmentId: number): Promise<Record<string, string>> {
+  const rows = await db.select({ seriesId: projects.projectSeriesId, today: projects.today }).from(projects)
+    .where(and(eq(projects.departmentId, departmentId), eq(projects.reportDate, shiftDateKey(reportDateKey, -1))));
+  return Object.fromEntries(rows.map((row) => [row.seriesId, row.today]));
 }
 
 export async function getDashboardData(reportDateKey: string, departmentId: number, departmentName: string) {
