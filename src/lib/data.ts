@@ -210,15 +210,8 @@ export async function getDashboardData(reportDateKey: string, departmentId: numb
       { ...withMedia, section: "TODAY" as const, isCarryover: true, willCarryOver: false },
     ];
   });
-  const tasksByProjectId = new Map<number, Array<(typeof projectTaskRows)[number]>>();
-  for (const task of projectTaskRows) {
-    tasksByProjectId.set(task.projectId, [...(tasksByProjectId.get(task.projectId) ?? []), task]);
-  }
-
   const dashboardProjects = projectRows.map((project) => {
-    const projectTasks = tasksByProjectId.get(project.id) ?? [];
-    const allTasksComplete = projectTasks.length > 0 && projectTasks.every((task) => task.status === "DONE");
-    const isComplete = allTasksComplete || isProjectComplete(project);
+    const isComplete = isProjectComplete(project);
     const isRescheduled = !isComplete && rescheduledProjectSeriesIds.has(project.projectSeriesId);
 
     return {

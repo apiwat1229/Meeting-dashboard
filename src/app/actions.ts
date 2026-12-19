@@ -65,6 +65,10 @@ async function updateProjectWithHistory(id: number, reportDate: string, departme
       priority: current.priority,
       overallEndDate: current.overallEndDate,
     };
+    // Lowering the progress of a finished project reopens it, otherwise "Finish" would keep it at 100%.
+    if (values.status === "FINISH" && values.progress !== undefined && values.progress < 100 && (current.status === "FINISH" || current.progress >= 100)) {
+      values = { ...values, status: "ON_TRACK" };
+    }
     const nextValues = values as Partial<Record<ProjectTrackedField, string | number | null>>;
     const newlySetDates = (Object.keys(values) as ProjectTrackedField[]).filter((field) =>
       (field === "startDate" || field === "endDate") && currentValues[field] === null && nextValues[field] != null,
