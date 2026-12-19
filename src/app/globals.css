@@ -8048,3 +8048,29 @@ p {
   align-items: center;
   column-gap: 8px;
 }
+
+.card-add-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-navy);
+  background: var(--color-panel);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-add-button:hover,
+.card-add-button:focus-visible {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.today-focus-projects-card > .section-heading {
+  justify-content: space-between;
+}

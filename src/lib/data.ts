@@ -174,6 +174,7 @@ export async function getDashboardData(reportDateKey: string, departmentId: numb
     focusActivityId: null,
     focusProjectIds: [] as number[],
     focusTaskIds: [] as number[],
+    focusNotes: "",
     meetingFlow: "Overall status → Red / yellow items → Today’s focus → Detail sheet only if requested",
     footnote: "Dashboard stays shared during the meeting to reduce screen switching and Excel sheet navigation.",
     cameraCount: 135,

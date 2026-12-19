@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, X } from "lucide-react";
+import { CalendarDays, ChevronDown, X, Plus } from "lucide-react";
 import { createActivityAction, deleteActivityAction, updateActivityAction } from "@/app/actions";
 import { ConfirmActionDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -469,6 +469,16 @@ export function ActivityCreateProvider({ section, category: defaultCategory = "G
         </DialogContent>
       </Dialog>
     </ActivityCreateContext.Provider>
+  );
+}
+
+export function AddActivityButton({ label }: { label: string }) {
+  const openAddForm = useContext(ActivityCreateContext);
+
+  return (
+    <button type="button" className="card-add-button" aria-haspopup="dialog" aria-label={label} onClick={() => openAddForm?.()}>
+      <Plus size={15} aria-hidden="true" /> Add
+    </button>
   );
 }
 

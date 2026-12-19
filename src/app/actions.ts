@@ -196,6 +196,9 @@ export async function saveDashboardFocusProjectsAction(formData: FormData): Prom
   const rawProjectIds = formData.get("projectIds");
   const rawTaskIds = formData.get("taskIds");
   if (typeof rawProjectIds !== "string" || typeof rawTaskIds !== "string") return invalidFormResult;
+  const parsedNotes = z.string().trim().max(2000).safeParse(formData.get("notes") ?? "");
+  if (!parsedNotes.success) return invalidFormResult;
+  const focusNotes = parsedNotes.data;
 
   let decodedProjectIds: unknown;
   let decodedTaskIds: unknown;
@@ -230,7 +233,7 @@ export async function saveDashboardFocusProjectsAction(formData: FormData): Prom
     }
   }
 
-  return runMutation("Today’s Focus projects saved.", "Could not save Today’s Focus projects.", () => db
+  return runMutation("Today’s Focus saved.", "Could not save Today’s Focus.", () => db
     .insert(dashboardSettings)
     .values({
       id: dashboardSettingsId(departmentId, reportDate),
@@ -242,13 +245,14 @@ export async function saveDashboardFocusProjectsAction(formData: FormData): Prom
       focusActivityId: null,
       focusProjectIds: projectIds,
       focusTaskIds: taskIds,
+      focusNotes,
       meetingFlow: "",
       footnote: "",
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: dashboardSettings.id,
-      set: { reportDate, focusActivityId: null, focusProjectIds: projectIds, focusTaskIds: taskIds, updatedAt: new Date() },
+      set: { reportDate, focusActivityId: null, focusProjectIds: projectIds, focusTaskIds: taskIds, focusNotes, updatedAt: new Date() },
     }));
 }
 

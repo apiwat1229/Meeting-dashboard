@@ -170,6 +170,7 @@ export const dashboardSettings = pgTable("dashboard_settings", {
   focusActivityId: integer("focus_activity_id").references(() => activities.id, { onDelete: "set null" }),
   focusProjectIds: jsonb("focus_project_ids").$type<number[]>().notNull().default(sql`'[]'::jsonb`),
   focusTaskIds: jsonb("focus_task_ids").$type<number[]>().notNull().default(sql`'[]'::jsonb`),
+  focusNotes: text("focus_notes").notNull().default(""),
   meetingFlow: text("meeting_flow").notNull(),
   footnote: text("footnote").notNull(),
   cameraCount: integer("camera_count").notNull().default(135),

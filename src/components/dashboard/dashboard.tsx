@@ -13,7 +13,7 @@ import type { getDashboardData } from "@/lib/data";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { ReportDatePicker } from "@/components/dashboard/report-date-picker";
-import { ActivityCreateProvider, ActivityEditor, AddActivityMenu } from "@/components/dashboard/activity-crud";
+import { ActivityCreateProvider, ActivityEditor, AddActivityButton, AddActivityMenu } from "@/components/dashboard/activity-crud";
 import { AddProjectMenu, ProjectCreateProvider, ProjectEditor } from "@/components/dashboard/project-crud";
 import { ColumnResizeHandle } from "@/components/dashboard/column-resize-handle";
 import { DailyRefresh } from "@/components/dashboard/daily-refresh";
@@ -217,6 +217,7 @@ function ActivitySection({
           <AddActivityMenu>
             <h2 className="type-h2">{sectionNumber}. {title}</h2>
           </AddActivityMenu>
+          <AddActivityButton label={`Add to ${title}`} />
         </div>
         <ul className="activity-list">
           {entries.map((activity, index) => (
@@ -343,6 +344,7 @@ export function Dashboard({
                 projects={focusProjectOptions}
                 selectedProjectIds={selectedFocusProjectIds}
                 selectedTaskIds={selectedFocusTaskIds}
+                notes={data.settings.focusNotes}
               />
             </Card>
           </section>

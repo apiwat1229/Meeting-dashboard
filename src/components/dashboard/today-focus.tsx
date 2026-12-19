@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FolderKanban, X } from "lucide-react";
+import { FolderKanban, ListChecks, X } from "lucide-react";
 import { saveDashboardFocusProjectsAction } from "@/app/actions";
 import { dashboardSectionNumbers } from "@/lib/dashboard-section-numbers";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { toast } from "@/components/ui/toast";
@@ -25,7 +26,9 @@ const taskStatusLabel: Record<TaskStatus, string> = {
   DONE: "Done",
 };
 
-export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { projects: FocusProject[]; selectedProjectIds: number[]; selectedTaskIds: number[] }) {
+export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds, notes }: { projects: FocusProject[]; selectedProjectIds: number[]; selectedTaskIds: number[]; notes: string }) {
+  const noteLines = notes.split(/\r?\n/).filter((line) => line.trim());
+  const [notesDraft, setNotesDraft] = useState(notes);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [projectSelection, setProjectSelection] = useState<number[]>(selectedProjectIds);
@@ -37,6 +40,7 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
     const availableTaskIds = new Set(selectedProjects.flatMap((project) => project.tasks.map((task) => task.id)));
     setProjectSelection(selectedProjects.map((project) => project.id));
     setTaskSelection(selectedTaskIds.filter((id) => availableTaskIds.has(id)));
+    setNotesDraft(notes);
     setOpen(true);
   }
 
@@ -68,6 +72,7 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
       const formData = new FormData(event.currentTarget);
       formData.set("projectIds", JSON.stringify(projectSelection));
       formData.set("taskIds", JSON.stringify(taskSelection));
+      formData.set("notes", notesDraft);
       const result = await saveDashboardFocusProjectsAction(formData);
       if (!result.ok) {
         toast.error(result.message);
@@ -98,8 +103,11 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
             <h2 className="type-h2" id="today-focus-projects-title">{dashboardSectionNumbers.todayFocus}. Today’s Focus</h2>
           </button>
         </div>
+        <button type="button" className="card-add-button" aria-haspopup="dialog" aria-label="Select or type Today’s Focus" onClick={beginEditing}>
+          <ListChecks size={15} aria-hidden="true" /> Select
+        </button>
       </div>
-      {selectedProjects.length > 0 ? (
+      {selectedProjects.length > 0 || noteLines.length > 0 ? (
         <div className="today-focus-project-groups">
           {selectedProjects.map((project, projectIndex) => (
             <article className="today-focus-project-group" key={project.id}>
@@ -122,13 +130,20 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
               )}
             </article>
           ))}
+          {noteLines.map((line, lineIndex) => (
+            <article className="today-focus-project-group" key={`note-${lineIndex}`}>
+              <div className="today-focus-project-heading">
+                <h3>{dashboardSectionNumbers.todayFocus}.{selectedProjects.length + lineIndex + 1} {line}</h3>
+              </div>
+            </article>
+          ))}
         </div>
       ) : (
         <Empty className="dashboard-empty today-focus-empty">
           <EmptyMedia variant="icon"><FolderKanban size={17} /></EmptyMedia>
           <EmptyHeader>
-            <EmptyTitle>No projects selected</EmptyTitle>
-            <EmptyDescription>Click the Today’s Focus heading to choose projects and subtasks.</EmptyDescription>
+            <EmptyTitle>No focus yet</EmptyTitle>
+            <EmptyDescription>Press Select to choose projects or type your own items.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -137,12 +152,15 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
         <DialogContent className="detail-dialog-content focus-edit-dialog">
           <div className="detail-dialog-header">
             <div>
-              <DialogTitle>Choose projects for Today’s Focus</DialogTitle>
-              <DialogDescription>Select projects, then choose which subtasks to include. Selecting a project checks all its subtasks by default.</DialogDescription>
+              <DialogTitle>Today’s Focus</DialogTitle>
+              <DialogDescription>Type your own items, or choose projects and subtasks. Selecting a project checks all its subtasks by default.</DialogDescription>
             </div>
             <DialogClose className="icon-button project-tasks-close" aria-label="Close project selector"><X size={17} /></DialogClose>
           </div>
           <form className="focus-edit-form" onSubmit={save}>
+            <label className="field-label">Your own items (one per line)
+              <Textarea rows={3} maxLength={2000} value={notesDraft} onChange={(event) => setNotesDraft(event.currentTarget.value)} placeholder="e.g. Prepare the audit documents" />
+            </label>
             {projects.length > 0 ? (
               <fieldset className="focus-project-options">
                 <legend className="field-label">Active Projects</legend>
@@ -187,7 +205,7 @@ export function TodayFocus({ projects, selectedProjectIds, selectedTaskIds }: { 
               <p className="focus-no-projects">Add a project in Active Projects before choosing today’s focus.</p>
             )}
             <div className="focus-edit-actions">
-              <Button type="button" variant="ghost" onClick={() => { setProjectSelection([]); setTaskSelection([]); }} disabled={pending}>Clear selection</Button>
+              <Button type="button" variant="ghost" onClick={() => { setProjectSelection([]); setTaskSelection([]); setNotesDraft(""); }} disabled={pending}>Clear selection</Button>
               <div>
                 <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button>
                 <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save focus"}</Button>
