@@ -72,7 +72,7 @@ export function ReportDatePicker({ initialDateKey, departmentCode }: { initialDa
             const nextDateKey = dateKeyFromDate(date);
             setDateKey(nextDateKey);
             setOpen(false);
-            router.push(`/dashboard/${encodeURIComponent(departmentCode)}?date=${nextDateKey}`, { scroll: false });
+            router.push(`/dashboard/${encodeURIComponent(departmentCode)}/classic?date=${nextDateKey}`, { scroll: false });
           }}
           disabled={{ after: dateFromKey(getBangkokDateKey()) }}
           timeZone="Asia/Bangkok"

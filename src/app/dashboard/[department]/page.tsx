@@ -1,60 +1,45 @@
+import "@mantine/core/styles.css";
+import "@mantine/dates/styles.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Dashboard } from "@/components/dashboard/dashboard";
-import { CsrGaDashboard } from "@/components/dashboard/csr-ga-dashboard";
-import { getDashboardData } from "@/lib/data";
-import { requireAuthenticatedSession } from "@/lib/dashboard-auth";
-import { getBangkokDateKey } from "@/lib/date-key";
+import { Board } from "@/components/board/board";
+import { BoardProvider } from "@/components/board/board-provider";
+import { getDashboardData, getPreviousToday } from "@/lib/data";
 import { isValidReportDate } from "@/lib/daily-reports";
+import { requireAuthenticatedSession } from "@/lib/dashboard-auth";
 import { getAccessibleDepartment, listActiveDepartments } from "@/lib/dashboard-scope";
 import type { DashboardUser } from "@/lib/dashboard-users";
+import { getBangkokDateKey } from "@/lib/date-key";
 
-type DashboardPageProps = {
+export async function generateMetadata({ params }: { params: Promise<{ department: string }> }): Promise<Metadata> {
+  const user = await requireAuthenticatedSession() as DashboardUser | null;
+  const department = await getAccessibleDepartment(user, (await params).department);
+  return { title: `${department.name} Daily Status & Operations Summary` };
+}
+
+export default async function BoardPage({ params, searchParams }: {
   params: Promise<{ department: string }>;
   searchParams: Promise<{ date?: string | string[] }>;
-};
-
-function dashboardPath(departmentCode: string, reportDate?: string) {
-  const path = `/dashboard/${encodeURIComponent(departmentCode)}`;
-  return reportDate ? `${path}?date=${encodeURIComponent(reportDate)}` : path;
-}
-
-export async function generateMetadata({ params }: Pick<DashboardPageProps, "params">): Promise<Metadata> {
+}) {
   const user = await requireAuthenticatedSession() as DashboardUser | null;
-  const { department: requestedDepartmentCode } = await params;
-  const department = await getAccessibleDepartment(user, requestedDepartmentCode);
+  const [{ department: requestedCode }, { date }] = await Promise.all([params, searchParams]);
+  const requestedDate = typeof date === "string" && isValidReportDate(date) ? date : undefined;
+  const department = await getAccessibleDepartment(user, requestedCode);
+  const query = requestedDate ? `?date=${requestedDate}` : "";
+  const classicPath = `/dashboard/${encodeURIComponent(department.code)}/classic${query}`;
 
-  return {
-    title: `${department.name} Daily Status & Operations Summary`,
-    description: `Daily status and operations dashboard for ${department.name}.`,
-  };
-}
+  // CSR-GA has its own dashboard, which is only available in the classic view.
+  if (department.code === "CSR-GA") redirect(classicPath);
+  if (requestedCode !== department.code) redirect(`/dashboard/${encodeURIComponent(department.code)}${query}`);
 
-export default async function DepartmentDashboard({ params, searchParams }: DashboardPageProps) {
-  const user = await requireAuthenticatedSession() as DashboardUser | null;
-  const [{ department: requestedDepartmentCode }, { date }] = await Promise.all([params, searchParams]);
-  const requestedDate = typeof date === "string" ? date : undefined;
-  const reportDate = isValidReportDate(requestedDate) ? requestedDate : getBangkokDateKey();
-  const department = await getAccessibleDepartment(user, requestedDepartmentCode);
-
-  // A department route always resolves to one authorized workspace. Regular users
-  // are redirected to their assigned route; admins may open any active department.
-  if (requestedDepartmentCode !== department.code) {
-    redirect(dashboardPath(department.code, isValidReportDate(requestedDate) ? requestedDate : undefined));
-  }
-
-  const data = await getDashboardData(reportDate, department.id, department.name);
-  const availableDepartments = user?.role === "ADMIN" ? await listActiveDepartments() : [];
-
-  const dashboardProps = {
-    data,
-    isAdministrator: user?.role === "ADMIN",
-    currentDepartmentCode: department.code,
-    currentDepartmentName: department.name,
-    availableDepartments,
-  };
-
-  return department.code === "CSR-GA"
-    ? <CsrGaDashboard {...dashboardProps} />
-    : <Dashboard {...dashboardProps} />;
+  const today = getBangkokDateKey();
+  const data = await getDashboardData(requestedDate ?? today, department.id, department.name);
+  const previousToday = await getPreviousToday(data.reportDateKey, department.id);
+  const isAdministrator = user?.role === "ADMIN";
+  const departments = isAdministrator ? await listActiveDepartments() : [];
+  return (
+    <BoardProvider>
+      <Board data={data} previousToday={previousToday} isAdministrator={isAdministrator} departments={departments.map(({ code, name }) => ({ code, name }))} departmentCode={department.code} departmentName={department.name} classicPath={classicPath} today={today} />
+    </BoardProvider>
+  );
 }

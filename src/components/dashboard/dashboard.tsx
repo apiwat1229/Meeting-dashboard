@@ -25,6 +25,7 @@ import { ProjectDailyUpdateDisplay } from "@/components/dashboard/project-subtas
 import { ProjectTaskSchedule } from "@/components/dashboard/project-task-schedule";
 import { dashboardSectionNumbers } from "@/lib/dashboard-section-numbers";
 import type { DepartmentSummary } from "@/lib/dashboard-scope";
+import { getBangkokDateKey } from "@/lib/date-key";
 import { formatProjectDate } from "@/lib/project-dates";
 
 type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
@@ -306,6 +307,8 @@ export function Dashboard({
             <h2 className="type-h2">{currentDepartmentName} Daily Status &amp; Operations Summary</h2>
           </div>
           <div className="report-meta type-caption">
+            {/* A full page load, so the two views never share each other's styles. */}
+            <a className="button button-secondary" href={`/dashboard/${encodeURIComponent(currentDepartmentCode)}${reportDateKey === getBangkokDateKey() ? "" : `?date=${reportDateKey}`}`}>New view</a>
             {isAdministrator && availableDepartments.length > 1 && (
               <form className="dashboard-department-switcher" action="/" method="get">
                 <input type="hidden" name="date" value={reportDateKey} />

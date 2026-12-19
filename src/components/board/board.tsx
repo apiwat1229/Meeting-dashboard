@@ -196,7 +196,7 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
   // A full page load, because CSR-GA opens in its own dashboard with different styles.
   function openDepartment(code: string | null) {
     if (!code || code === departmentCode) return;
-    window.location.assign(`/dashboard/${encodeURIComponent(code)}/new${reportDateKey === today ? "" : `?date=${reportDateKey}`}`);
+    window.location.assign(`/dashboard/${encodeURIComponent(code)}${reportDateKey === today ? "" : `?date=${reportDateKey}`}`);
   }
 
   const active = projects.filter((project) => project.status !== "FINISH").length;
@@ -237,7 +237,7 @@ export function Board({ data, previousToday, isAdministrator, departments, depar
                 {isAdministrator && departments.length > 1 && (
                   <Select aria-label="Department" w={160} allowDeselect={false} leftSection={<Building2 size={16} />} data={departments.map(({ code, name }) => ({ value: code, label: name }))} value={departmentCode} onChange={openDepartment} />
                 )}
-                <DatePickerInput aria-label="Report date" valueFormat="D MMM YYYY" maxDate={today} value={reportDateKey} w={150} onChange={(date) => { if (date) router.push(`/dashboard/${encodeURIComponent(departmentCode)}/new?date=${date}`); }} />
+                <DatePickerInput aria-label="Report date" valueFormat="D MMM YYYY" maxDate={today} value={reportDateKey} w={150} onChange={(date) => { if (date) router.push(`/dashboard/${encodeURIComponent(departmentCode)}?date=${date}`); }} />
                 {isAdministrator && <Button component="a" href="/admin/users" variant="white" leftSection={<Users size={16} />}>Users</Button>}
                 <FullscreenButton />
                 <form action={logoutAction}><Tooltip label="Log out"><ActionIcon type="submit" variant="white" size={36} aria-label="Log out"><LogOut size={17} /></ActionIcon></Tooltip></form>
