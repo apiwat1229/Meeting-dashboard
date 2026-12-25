@@ -2,6 +2,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Building2,
+  CalendarRange,
   CheckCircle2,
   CircleAlert,
   ClipboardCheck,
@@ -253,6 +254,7 @@ export function CsrGaDashboard({
                 </form>
               )}
               <ReportDatePicker initialDateKey={data.reportDateKey} departmentCode={currentDepartmentCode} />
+              <Link className="button button-secondary" href={`/dashboard/${encodeURIComponent(currentDepartmentCode)}/monthly?month=${data.reportDateKey.slice(0, 7)}`}><CalendarRange size={16} aria-hidden="true" />Monthly overview</Link>
               {isAdministrator && <Link className="button button-secondary dashboard-admin-link" href="/admin/users" title="Manage users and departments"><Users size={17} aria-hidden="true" /><span>Users</span></Link>}
               <FullScreenToggle />
               <form action={logoutAction}><button className="button button-secondary dashboard-logout-button" type="submit" title="Log out" aria-label="Log out"><LogOut size={17} aria-hidden="true" /></button></form>

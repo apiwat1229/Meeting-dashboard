@@ -45,6 +45,15 @@ docker compose --env-file .env.production exec -T db sh -lc 'pg_dump -U "$POSTGR
 
 ระบบจะบังคับเข้าสู่ระบบก่อนดู Dashboard และตรวจสิทธิ์ซ้ำใน Server Actions และ Route Handlers ด้วย Session cookie มีอายุ 12 ชั่วโมง และใช้ `HttpOnly`, `SameSite=Lax` และ `Secure` เมื่อเปิดผ่าน HTTPS หากตั้ง `DASHBOARD_COOKIE_SECURE=false` จะอนุญาตคุกกี้ผ่าน HTTP ซึ่งควรใช้เฉพาะ staging ที่จำกัดอยู่บน loopback เท่านั้น
 
+## หน้าภาพรวมรายเดือนของ CSR & GA
+
+เปิดจากปุ่ม Monthly overview ในหน้ารายวันของแผนก `CSR-GA` ข้อมูลกรอกและแก้ได้ในหน้านั้น หากต้องการนำเข้าข้อมูลจากรายงาน Excel ปี 2026 ให้รัน migration และสร้างแผนก `CSR-GA` ก่อน คัดลอกไฟล์ข้อมูล JSON ไปไว้ใน container แล้วรันสคริปต์ครั้งเดียว ไฟล์ข้อมูลมีรายละเอียดภายใน จึงไม่เก็บใน Git สคริปต์จะไม่นำเข้าหากหน้ารายเดือนมีข้อมูลอยู่แล้ว
+
+```sh
+docker compose --env-file .env.production cp csr-monthly-2026.json app:/tmp/csr-monthly.json
+docker compose --env-file .env.production exec app node scripts/import-csr-monthly.mjs /tmp/csr-monthly.json
+```
+
 ## โครงสร้างโปรเจกต์
 
 ```text

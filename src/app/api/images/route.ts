@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { activities, dashboardSettings, issues, mediaAttachments, networkServiceStatuses } from "@/db/schema";
+import { activities, csrEvents, dashboardSettings, issues, mediaAttachments, networkServiceStatuses } from "@/db/schema";
 import { ensureUploadDirectory, getMediaExtension, hasValidMediaSignature, isVideoExtension, mediaPath } from "@/lib/image-uploads";
 import { hasDashboardSession } from "@/lib/dashboard-auth";
 import { dashboardSettingsId, deleteMediaIfUnreferenced, getRequestedDashboardContext, isValidReportDate } from "@/lib/daily-reports";
@@ -28,11 +28,16 @@ function parseOwner(formData: FormData, departmentId: number) {
       : null;
   }
   const entityId = typeof entityIdValue === "string" ? Number(entityIdValue) : NaN;
-  if ((entityType !== "issue" && entityType !== "activity" && entityType !== "networkService") || !Number.isSafeInteger(entityId) || entityId < 1) return null;
+  if ((entityType !== "issue" && entityType !== "activity" && entityType !== "networkService" && entityType !== "csrEvent") || !Number.isSafeInteger(entityId) || entityId < 1) return null;
   return { entityType, entityId, reportDate, departmentId } as const;
 }
 
 async function ownerExists(owner: NonNullable<ReturnType<typeof parseOwner>>) {
+  if (owner.entityType === "csrEvent") {
+    // Monthly CSR activities have their own dates, so the daily report date does not apply.
+    const [row] = await db.select({ id: csrEvents.id }).from(csrEvents).where(and(eq(csrEvents.id, owner.entityId), eq(csrEvents.departmentId, owner.departmentId))).limit(1);
+    return Boolean(row);
+  }
   if (owner.entityType === "issue") {
     const [row] = await db.select({ id: issues.id }).from(issues).where(and(eq(issues.id, owner.entityId), eq(issues.reportDate, owner.reportDate), eq(issues.departmentId, owner.departmentId))).limit(1);
     return Boolean(row);
@@ -109,6 +114,7 @@ export async function POST(request: Request) {
         case "issue": return and(eq(mediaAttachments.id, attachmentId), eq(mediaAttachments.issueId, owner.entityId));
         case "activity": return and(eq(mediaAttachments.id, attachmentId), eq(mediaAttachments.activityId, owner.entityId));
         case "networkService": return and(eq(mediaAttachments.id, attachmentId), eq(mediaAttachments.networkServiceId, owner.entityId));
+        case "csrEvent": return and(eq(mediaAttachments.id, attachmentId), eq(mediaAttachments.csrEventId, owner.entityId));
         case "cctv": return and(eq(mediaAttachments.id, attachmentId), eq(mediaAttachments.dashboardSettingsId, owner.entityId));
       }
     })();
@@ -144,6 +150,7 @@ export async function POST(request: Request) {
       activityId: owner.entityType === "activity" ? owner.entityId : null,
       networkServiceId: owner.entityType === "networkService" ? owner.entityId : null,
       dashboardSettingsId: owner.entityType === "cctv" ? owner.entityId : null,
+      csrEventId: owner.entityType === "csrEvent" ? owner.entityId : null,
       activityPhase,
       url,
     }).returning({ id: mediaAttachments.id, url: mediaAttachments.url });

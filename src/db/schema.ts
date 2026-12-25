@@ -1,5 +1,6 @@
 import { boolean, check, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { CsrAnimal, CsrArea, CsrFindingCategory, CsrGroundsJob } from "@/lib/csr-monthly-config";
 import type { CctvMeeting, CctvMeetingCaseStatus, CctvRecorderItem } from "@/lib/cctv-operations";
 
 export const projectStatus = pgEnum("project_status", ["ON_TRACK", "ATTENTION", "DELAY", "FINISH"]);
@@ -202,6 +203,95 @@ export const cctvMeetingCases = pgTable("cctv_meeting_cases", {
   index("cctv_meeting_cases_department_order_idx").on(table.departmentId, table.sortOrder, table.id),
 ]);
 
+const csrDepartmentId = () => integer("department_id").notNull().references(() => departments.id, { onDelete: "cascade" });
+const csrUpdatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+export const csrMonthlyMetrics = pgTable("csr_monthly_metrics", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  month: date("month", { mode: "string" }).notNull(),
+  label: varchar("label", { length: 80 }).notNull(),
+  value: integer("value").notNull(),
+  target: integer("target"),
+  unit: varchar("unit", { length: 20 }).notNull().default(""),
+  note: varchar("note", { length: 160 }).notNull().default(""),
+  sortOrder: integer("sort_order").notNull().default(0),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [
+  check("csr_monthly_metrics_month_start", sql`EXTRACT(DAY FROM ${table.month}) = 1`),
+  check("csr_monthly_metrics_values", sql`${table.value} >= 0 AND (${table.target} IS NULL OR ${table.target} > 0)`),
+  index("csr_monthly_metrics_month_idx").on(table.departmentId, table.month, table.sortOrder, table.id),
+]);
+
+export const csrEvents = pgTable("csr_events", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  title: varchar("title", { length: 180 }).notNull(),
+  detail: text("detail").notNull().default(""),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [
+  check("csr_events_date_order", sql`${table.endDate} IS NULL OR ${table.endDate} >= ${table.startDate}`),
+  index("csr_events_date_idx").on(table.departmentId, table.startDate, table.id),
+]);
+
+export const csrFollowUps = pgTable("csr_follow_ups", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  title: varchar("title", { length: 180 }).notNull(),
+  detail: text("detail").notNull().default(""),
+  responsible: varchar("responsible", { length: 120 }).notNull().default(""),
+  isSafety: boolean("is_safety").notNull().default(false),
+  raisedDate: date("raised_date", { mode: "string" }).notNull(),
+  dueDate: date("due_date", { mode: "string" }),
+  closedDate: date("closed_date", { mode: "string" }),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [
+  check("csr_follow_ups_close_order", sql`${table.closedDate} IS NULL OR ${table.closedDate} >= ${table.raisedDate}`),
+  index("csr_follow_ups_raised_idx").on(table.departmentId, table.raisedDate, table.id),
+]);
+
+export const csrPatrols = pgTable("csr_patrols", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  patrolDate: date("patrol_date", { mode: "string" }).notNull(),
+  note: varchar("note", { length: 240 }).notNull().default(""),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [index("csr_patrols_date_idx").on(table.departmentId, table.patrolDate, table.id)]);
+
+export const csrPatrolFindings = pgTable("csr_patrol_findings", {
+  id: serial("id").primaryKey(),
+  patrolId: integer("patrol_id").notNull().references(() => csrPatrols.id, { onDelete: "cascade" }),
+  area: varchar("area", { length: 20 }).$type<CsrArea>().notNull(),
+  category: varchar("category", { length: 20 }).$type<CsrFindingCategory>().notNull(),
+  detail: varchar("detail", { length: 500 }).notNull(),
+  action: varchar("action", { length: 500 }).notNull().default(""),
+}, (table) => [index("csr_patrol_findings_patrol_idx").on(table.patrolId, table.id)]);
+
+export const csrAnimalSightings = pgTable("csr_animal_sightings", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  sightingDate: date("sighting_date", { mode: "string" }).notNull(),
+  animal: varchar("animal", { length: 10 }).$type<CsrAnimal>().notNull().default("DOG"),
+  count: integer("count").notNull(),
+  location: varchar("location", { length: 120 }).notNull().default(""),
+  note: varchar("note", { length: 500 }).notNull().default(""),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [
+  check("csr_animal_sightings_count", sql`${table.count} > 0`),
+  index("csr_animal_sightings_date_idx").on(table.departmentId, table.sightingDate, table.id),
+]);
+
+export const csrGroundsJobs = pgTable("csr_grounds_jobs", {
+  id: serial("id").primaryKey(),
+  departmentId: csrDepartmentId(),
+  jobDate: date("job_date", { mode: "string" }).notNull(),
+  job: varchar("job", { length: 20 }).$type<CsrGroundsJob>().notNull(),
+  note: varchar("note", { length: 500 }).notNull().default(""),
+  updatedAt: csrUpdatedAt(),
+}, (table) => [index("csr_grounds_jobs_date_idx").on(table.departmentId, table.jobDate, table.id)]);
+
 export const mediaAttachments = pgTable(
   "media_attachments",
   {
@@ -211,12 +301,13 @@ export const mediaAttachments = pgTable(
     networkServiceId: integer("network_service_id").references(() => networkServiceStatuses.id, { onDelete: "cascade" }),
     dashboardSettingsId: varchar("dashboard_settings_id", { length: 40 }).references(() => dashboardSettings.id, { onDelete: "cascade" }),
     cctvMeetingCaseId: varchar("cctv_meeting_case_id", { length: 80 }).references(() => cctvMeetingCases.id, { onDelete: "cascade" }),
+    csrEventId: integer("csr_event_id").references(() => csrEvents.id, { onDelete: "cascade" }),
     activityPhase: varchar("activity_phase", { length: 16 }).notNull().default("GENERAL"),
     url: text("url").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check("media_attachments_single_owner", sql`num_nonnulls(${table.issueId}, ${table.activityId}, ${table.networkServiceId}, ${table.dashboardSettingsId}, ${table.cctvMeetingCaseId}) = 1`),
+    check("media_attachments_single_owner", sql`num_nonnulls(${table.issueId}, ${table.activityId}, ${table.networkServiceId}, ${table.dashboardSettingsId}, ${table.cctvMeetingCaseId}, ${table.csrEventId}) = 1`),
     check("media_attachments_activity_phase_value", sql`${table.activityPhase} IN ('GENERAL', 'BEFORE', 'AFTER')`),
     check("media_attachments_activity_phase_owner", sql`${table.activityPhase} = 'GENERAL' OR ${table.activityId} IS NOT NULL`),
     index("media_attachments_issue_id_idx").on(table.issueId, table.id),
@@ -224,6 +315,7 @@ export const mediaAttachments = pgTable(
     index("media_attachments_network_service_id_idx").on(table.networkServiceId, table.id),
     index("media_attachments_dashboard_settings_id_idx").on(table.dashboardSettingsId, table.id),
     index("media_attachments_cctv_meeting_case_id_idx").on(table.cctvMeetingCaseId, table.id),
+    index("media_attachments_csr_event_id_idx").on(table.csrEventId, table.id),
   ],
 );
 
