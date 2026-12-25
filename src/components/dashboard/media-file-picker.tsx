@@ -130,7 +130,7 @@ function MediaFilePreview({ file, pending, onRemove }: { file: File; pending: bo
 }
 
 export async function uploadMediaFiles(
-  entityType: "issue" | "activity" | "networkService" | "cctv",
+  entityType: "issue" | "activity" | "networkService" | "cctv" | "csrEvent",
   entityId: number | string,
   files: File[],
   activityPhase?: "BEFORE" | "AFTER",

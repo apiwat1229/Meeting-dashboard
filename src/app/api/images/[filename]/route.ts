@@ -36,6 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         sql`${mediaAttachments.networkServiceId} IN (SELECT id FROM network_service_statuses WHERE department_id = ${departmentId})`,
         sql`${mediaAttachments.dashboardSettingsId} IN (SELECT id FROM dashboard_settings WHERE department_id = ${departmentId})`,
         sql`${mediaAttachments.cctvMeetingCaseId} IN (SELECT id FROM cctv_meeting_cases WHERE department_id = ${departmentId})`,
+        sql`${mediaAttachments.csrEventId} IN (SELECT id FROM csr_events WHERE department_id = ${departmentId})`,
       ),
     )).limit(1);
   if (!reference) return NextResponse.json({ message: "Media not found." }, { status: 404 });
