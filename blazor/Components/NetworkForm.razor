@@ -1,0 +1,31 @@
+@inject SectionWriter Writer
+
+<EditorDialog Title="Edit network and server" Date="Date" SaveLabel="Save status" SavedMessage="Network and server saved" Narrow
+              Save="user => Writer.SaveServicesAsync(user, DepartmentId, Date, drafts)" OnClosed="OnClosed">
+    <div class="wide">
+        @foreach (var service in drafts)
+        {
+            <div class="service-row" @key="service">
+                <strong>@service.Label</strong>
+                <select aria-label="Status of @service.Label" @bind="service.Status"><option value="UNKNOWN">Not set</option><option value="NORMAL">Normal</option><option value="ABNORMAL">Abnormal</option></select>
+                @if (service.Status == "ABNORMAL")
+                {
+                    <label>Reason<input required maxlength="240" @bind="service.Reason" /></label>
+                    <label>Details<textarea rows="2" required maxlength="2000" @bind="service.Detail"></textarea></label>
+                }
+            </div>
+        }
+    </div>
+</EditorDialog>
+
+@code {
+    [Parameter, EditorRequired] public List<ServiceStatus> Services { get; set; } = [];
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    List<ServiceDraft> drafts = [];
+
+    protected override void OnInitialized() =>
+        drafts = Services.Select(s => new ServiceDraft { Id = s.Id, Label = s.Label, Status = s.Status, Reason = s.Reason, Detail = s.Detail }).ToList();
+}

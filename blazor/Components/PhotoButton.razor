@@ -1,0 +1,8 @@
+<button type="button" class="icon @(Count > 0 ? "photo-count" : null)" title="@(Count > 0 ? "Show photos" : "Add photos")" aria-label="@(Count > 0 ? $"Show {Count} {(Count == 1 ? "photo" : "photos")} of {Name}" : $"Add photos to {Name}")" @onclick="OnClick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h2.600l1-1.700h4.800l1 1.700H14v8H2zM8 6.600a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400" /></svg>@if (Count > 0) { @Count }</button>
+
+@code {
+    /// <summary>What the photos belong to.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public int Count { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClick { get; set; }
+}

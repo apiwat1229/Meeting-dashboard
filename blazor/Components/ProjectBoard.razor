@@ -1,0 +1,156 @@
+<section class="projects" aria-labelledby="projects-title">
+    <div class="projects-head">
+        <h2 id="projects-title"><span>@Number.</span> @Title</h2>
+        <p>@(Projects.Count == 0 ? "" : Summary)</p>
+        @if (Projects.Any(p => p.EarlierFinishes.Count > 0)) { <p class="key"><i class="moved"></i>Earlier finish dates</p> }
+        @if (CanEdit) { <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add @Kind</button> }
+    </div>
+    @if (Projects.Count == 0)
+    {
+        <p class="nothing">@(CanEdit ? $"No {Kind}s in this day’s report." : "This day’s report has not been created yet.")</p>
+    }
+    else
+    {
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">@(char.ToUpperInvariant(Kind[0]) + Kind[1..])</th>
+                        <th scope="col">Yesterday</th>
+                        <th scope="col">Today</th>
+                        <th scope="col" class="plan">
+                            <span class="sr-only">Schedule</span>
+                            <span class="axis" aria-hidden="true">
+                                @foreach (var month in Months) { <i style="left:@At(month)">@month.ToString("MMM")</i> }
+                                @if (Date <= last) { <b style="left:@At(Date)">@(Date == DailyReportReader.Today ? "Today" : Date.ToString("d MMM"))</b> }
+                            </span>
+                        </th>
+                        <th scope="col" class="done">Progress</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (project, index) in Projects.Select((project, index) => (project, index)))
+                    {
+                        var open = opened.Contains(project.Row.Id);
+                        <tr class="is-@project.State.ToString().ToLowerInvariant()">
+                            <th scope="row">
+                                <div class="name">
+                                <button type="button" class="toggle" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(project.Row.Id)">
+                                    <span>@Number.@(index + 1)</span><span>@project.Row.Name<small>@project.Tasks.Count(t => t.Status == TaskState.Done) of @project.Tasks.Count subtasks done</small></span>
+                                </button>
+                                @if (CanEdit) { <EditButton Label="@($"Edit {project.Row.Name}")" OnClick="() => OnEdit.InvokeAsync(project)" /> }
+                                </div>
+                                @if (project.Row.Priority is { } priority) { <em>@(priority[0] + priority[1..].ToLowerInvariant()) priority</em> }
+                            </th>
+                            <td class="was">@Work(project, project.Row.Yesterday)</td>
+                            <td>@Work(project, project.Row.Today)</td>
+                            <td class="plan">
+                                <div class="track">
+                                    @foreach (var month in Months) { <i class="month" style="left:@At(month)"></i> }
+                                    @if (project.Row is { StartDate: { } start, EndDate: { } end })
+                                    {
+                                        <span class="bar-plan" style="left:@At(start);width:@Percent(Position(end) - Position(start))"></span>
+                                        @foreach (var earlier in project.EarlierFinishes.Distinct().Where(e => e >= first && e <= last))
+                                        {
+                                            <i class="moved" style="left:@At(earlier)" title="Planned finish was @earlier.ToString("d MMM yyyy")"></i>
+                                        }
+                                    }
+                                    @if (Date <= last) { <b class="now" style="left:@At(Date)"></b> }
+                                </div>
+                                <p>
+                                    <span>@(project.Row.StartDate?.ToString("d MMM") ?? "No start") to <strong>@(project.Row.EndDate?.ToString("d MMM yyyy") ?? "no finish date")</strong></span>
+                                    @if (project.EarlierFinishes.Count > 0) { <span class="earlier">was @project.EarlierFinishes[^1].ToString("d MMM")</span> }
+                                    @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }
+                                </p>
+                            </td>
+                            <td class="done">
+                                <strong>@project.Progress%</strong>
+                                <span class="state">@StateName(project.State)</span>
+                                @if (project.Row.OverallEndDate is { } overall) { <small>Finish @overall.ToString("d MMM yyyy")</small> }
+                            </td>
+                        </tr>
+                        @if (open)
+                        {
+                            <tr class="subtasks">
+                                <td colspan="5">
+                                    @if (project.Tasks.Count == 0) { <p class="nothing">No subtasks yet.</p> }
+                                    <ul>
+                                        @foreach (var task in project.Tasks)
+                                        {
+                                            <li class="task-@task.Status.ToString().ToLowerInvariant()"><span>@task.Title</span><em>@TaskName(task.Status)</em><small>@task.StartDate?.ToString("d MMM")@(task.EndDate is { } taskEnd ? $" to {taskEnd:d MMM}" : "")</small></li>
+                                        }
+                                    </ul>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<ProjectView> Projects { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public int Number { get; set; } = 1;
+    [Parameter] public string Title { get; set; } = "Active projects";
+    /// <summary>What this department calls a project.</summary>
+    [Parameter] public string Kind { get; set; } = "project";
+
+    [Parameter] public bool CanEdit { get; set; }
+    /// <summary>Asks the page to open the form for a project, or for a new one when there is none.</summary>
+    [Parameter] public EventCallback<ProjectView?> OnEdit { get; set; }
+
+    readonly HashSet<int> opened = [];
+    DateOnly first, last;
+    List<DateOnly> Months = [];
+
+    // One time scale for every project, in whole months, so the bars can be compared.
+    protected override void OnParametersSet()
+    {
+        var starts = Projects.Select(p => p.Row.StartDate).OfType<DateOnly>().Append(Date).Min();
+        var ends = Projects.Select(p => p.Row.EndDate).OfType<DateOnly>().Append(Date).Max();
+        // A year is the most that stays readable in this column.
+        if (starts < ends.AddMonths(-11)) starts = ends.AddMonths(-11);
+        first = new DateOnly(starts.Year, starts.Month, 1);
+        last = new DateOnly(ends.Year, ends.Month, 1).AddMonths(1).AddDays(-1);
+        Months = [];
+        for (var month = first; month <= last; month = month.AddMonths(1)) Months.Add(month);
+    }
+
+    double Position(DateOnly day) => Math.Clamp((day.DayNumber - first.DayNumber) * 100.0 / (last.DayNumber - first.DayNumber), 0, 100);
+    static string Percent(double value) => FormattableString.Invariant($"{value:0.##}%");
+    string At(DateOnly day) => Percent(Position(day));
+    void Toggle(int id) { if (!opened.Remove(id)) opened.Add(id); }
+
+    string Summary
+    {
+        get
+        {
+            var active = Projects.Count(p => p.State != ScheduleState.Complete);
+            var delayed = Projects.Count(p => p.State == ScheduleState.Delayed);
+            var soon = Projects.Count(p => p.State is not (ScheduleState.Complete or ScheduleState.Delayed) && p.Row.EndDate is { } end && end.DayNumber - Date.DayNumber <= 7);
+            return $"{active} active, {(delayed == 0 ? "none delayed" : $"{delayed} delayed")}{(soon > 0 ? $", {soon} due within a week" : "")}";
+        }
+    }
+
+    string Left(DateOnly due) => (due.DayNumber - Date.DayNumber) switch
+    {
+        0 => "Due today", 1 => "1 day left", -1 => "1 day overdue", > 0 and var days => $"{days} days left", var days => $"{-days} days overdue",
+    };
+    string LeftTone(DateOnly due) => (due.DayNumber - Date.DayNumber) switch { < 0 => "is-late", <= 7 => "is-soon", _ => "" };
+    static string StateName(ScheduleState state) => state switch
+    {
+        ScheduleState.OnSchedule => "On schedule", ScheduleState.Attention => "Needs attention", _ => state.ToString(),
+    };
+    static string TaskName(TaskState state) => state switch { TaskState.Done => "Done", TaskState.InProgress => "In progress", _ => "To do" };
+
+    static RenderFragment Work(ProjectView project, string text) => @<ul class="work">
+        @foreach (var line in DailyReportReader.Lines(text))
+        {
+            var done = project.Tasks.Any(t => t.Title == line && t.Status == TaskState.Done);
+            <li class="@(done ? "is-done" : null)">@line@if (done) { <span class="sr-only"> (done)</span> }</li>
+        }
+    </ul>;
+}

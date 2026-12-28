@@ -1,0 +1,44 @@
+@inject CsrWriter Writer
+
+<EditorDialog Title="@(Activity is null ? "Add activity" : "Edit activity")" Date="Date" SaveLabel="@(Activity is null ? "Add activity" : "Save activity")" SavedMessage="@(Activity is null ? "Activity added" : "Activity saved")" Narrow
+              Save="user => Writer.SaveActivityAsync(user, DepartmentId, Date, draft)" Delete="@(Activity is null ? null : user => Writer.DeleteActivityAsync(user, DepartmentId, Date, Activity.Id))" ItemKind="activity" OnClosed="OnClosed">
+    <DeleteQuestion>Delete this activity@(PhotoCount switch { 0 => "", 1 => " and its photo", _ => $" and its {PhotoCount} photos" }) from this day’s report? This cannot be undone.</DeleteQuestion>
+    <ChildContent>
+        <label class="wide">Activity<input required minlength="2" maxlength="220" @bind="draft.Content" /></label>
+        <label class="half">Work area
+            <select @bind="draft.Area">
+                @foreach (var area in CsrBoard.Areas.Append(WorkArea.General)) { <option value="@area">@CsrBoard.AreaName(area)</option> }
+            </select>
+        </label>
+        <label class="half">Progress (%)<input type="number" min="0" max="100" required disabled="@draft.Completed" @bind="draft.Progress" /></label>
+        <label class="wide check"><input type="checkbox" @bind="draft.Completed" />Done</label>
+        <label class="wide">Details<textarea rows="5" maxlength="@Math.Max(CsrWriter.MaxDescription, draft.Description.Length)" @bind="draft.Description"></textarea></label>
+        <label class="half">Start date (optional)<input type="date" @bind="draft.Start" /></label>
+        <label class="half">Finish date (optional)<input type="date" @bind="draft.Finish" /></label>
+        <label class="wide check"><input type="checkbox" @bind="draft.SupplierRequired" />Needs a supplier</label>
+        @if (draft.SupplierRequired)
+        {
+            <label class="half">Supplier name<input required maxlength="180" @bind="draft.SupplierName" /></label>
+            <label class="half">Supplier phone (optional)<input type="tel" maxlength="80" @bind="draft.SupplierPhone" /></label>
+        }
+        @if (Activity is null) { <p class="wide hint">You can add photos after the activity is added.</p> }
+    </ChildContent>
+</EditorDialog>
+
+@code {
+    /// <summary>Null to add an activity.</summary>
+    [Parameter] public Activity? Activity { get; set; }
+    [Parameter, EditorRequired] public WorkArea Area { get; set; }
+    [Parameter] public int PhotoCount { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    ActivityDetailsDraft draft = new();
+
+    protected override void OnInitialized() => draft = Activity is not { } a ? new() { Area = Area } : new()
+    {
+        Id = a.Id, Area = a.Area, Content = a.Content, Description = a.Description, Start = a.StartDate, Finish = a.FinishDate, Progress = a.Progress, Completed = a.Completed,
+        SupplierRequired = a.SupplierRequired, SupplierName = a.SupplierName ?? "", SupplierPhone = a.SupplierPhone ?? "",
+    };
+}

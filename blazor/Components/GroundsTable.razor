@@ -1,0 +1,44 @@
+<section>
+    <div class="system-head">
+        <div>
+            <h2>@(DaysOf("DEAD_FISH", Month) is > 0 and var days ? $"Dead fish removed on {CsrNames.Plural(days, "day")} in {Month:MMMM}, {DaysOf("DEAD_FISH", Month.AddMonths(-1))} in {Month.AddMonths(-1):MMMM}" : "Pond and grounds work")</h2>
+            <p>Days each job was done</p>
+        </div>
+        <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add job</button>
+    </div>
+    <div class="heat scroll">
+        <table class="jobs">
+            <thead><tr><th scope="col">Job</th>@foreach (var month in Months) { <th scope="col">@month.ToString("MMM")</th> }</tr></thead>
+            <tbody>
+                @foreach (var (job, name) in CsrNames.Jobs)
+                {
+                    <tr>
+                        <th scope="row">@name</th>
+                        @foreach (var month in Months)
+                        {
+                            var count = DaysOf(job, month);
+                            <td><span class="cell @(count switch { 0 => null, 1 => "level-1", <= 3 => "level-2", _ => "level-3" })">@if (count > 0) { @count } else { <span class="sr-only">0</span> }</span></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <ul class="lines entries">
+        @foreach (var item in Jobs.Where(j => j.Date >= Month))
+        {
+            <li><time>@item.Date.ToString("d MMM")</time><div>@CsrNames.Jobs[item.Job]@if (item.Note != "") { <small>@item.Note</small> }</div><EditButton Label="@($"Edit {CsrNames.Jobs[item.Job]} on {item.Date:d MMMM}")" OnClick="() => OnEdit.InvokeAsync(item)" /></li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<GroundsJob> Jobs { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+    /// <summary>Asks the page to open the form for a job, or for a new one when there is none.</summary>
+    [Parameter, EditorRequired] public EventCallback<GroundsJob?> OnEdit { get; set; }
+
+    IEnumerable<DateOnly> Months => Enumerable.Range(1 - MonthlyReportReader.TableMonths, MonthlyReportReader.TableMonths).Select(offset => Month.AddMonths(offset));
+
+    int DaysOf(string job, DateOnly month) => Jobs.Where(j => j.Job == job && j.Date >= month && j.Date < month.AddMonths(1)).Select(j => j.Date).Distinct().Count();
+}

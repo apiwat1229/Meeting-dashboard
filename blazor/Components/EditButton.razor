@@ -1,0 +1,6 @@
+<button type="button" class="icon" title="@Label" aria-label="@Label" @onclick="OnClick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 .7-3L10.500 3.200l2.300 2.300L6 12.300z" /></svg></button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback OnClick { get; set; }
+}

@@ -1,0 +1,64 @@
+@* Meetings and cases inside section 6 *@
+@if (Settings is { MeetingsVisible: false, CasesVisible: false })
+{
+    <div class="meetings"><div class="system-head"><h3>Meetings and cases</h3><span class="nothing">Hidden on this day</span><EditButton Label="Edit meetings" OnClick="OnEditMeetings" /></div></div>
+    return;
+}
+<div class="meetings">
+    <div class="system-head"><h3>Meetings</h3><EditButton Label="Edit meetings" OnClick="OnEditMeetings" /></div>
+    @if (Settings is { MeetingsVisible: false })
+    {
+        <p class="nothing">Hidden on this day.</p>
+    }
+    else if (meetings.Count == 0)
+    {
+        <p class="nothing">No meetings.</p>
+    }
+    else
+    {
+        <ul class="lines">
+            @foreach (var meeting in meetings)
+            {
+                <li><div>@if (meeting.Date is { } date) { <strong>@date.ToString("d MMM yyyy")</strong> }@if (meeting is { Start: { } start, End: { } end }) { <text>, @start.ToString("HH:mm") to @end.ToString("HH:mm") (@Duration(end - start))</text> }@if (meeting.Members != "") { <small>@meeting.Members</small> }</div></li>
+            }
+        </ul>
+    }
+    <div class="system-head"><h3>Cases</h3><button type="button" class="add" @onclick="() => OnEditCase.InvokeAsync(null)">Add case</button></div>
+    @if (Settings is { CasesVisible: false })
+    {
+        <p class="nothing">Hidden on this day.</p>
+    }
+    else if (Cases.Count == 0)
+    {
+        <p class="nothing">No cases.</p>
+    }
+    else
+    {
+        <ol class="lines">
+            @foreach (var (item, index) in Cases.Select((item, index) => (item, index)))
+            {
+                <li><span>6.@(index + 1)</span><div><button type="button" class="open" @onclick="() => OnShowCase.InvokeAsync(item)">@item.Title</button></div><PhotoButton Name="@item.Title" Count="Photos[item.Id].Count()" OnClick="() => OnShowCase.InvokeAsync(item)" /><EditButton Label="@($"Edit case {item.Title}")" OnClick="() => OnEditCase.InvokeAsync(item)" /></li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [Parameter] public ReportSettings? Settings { get; set; }
+    [Parameter, EditorRequired] public List<MeetingCase> Cases { get; set; } = [];
+    [Parameter, EditorRequired] public ILookup<string, Photo> Photos { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback OnEditMeetings { get; set; }
+    /// <summary>Called with null to add a case.</summary>
+    [Parameter, EditorRequired] public EventCallback<MeetingCase?> OnEditCase { get; set; }
+    [Parameter, EditorRequired] public EventCallback<MeetingCase> OnShowCase { get; set; }
+
+    List<MeetingDraft> meetings = [];
+
+    protected override void OnParametersSet() => meetings = CctvMeeting.Read(Settings?.Meetings).Select(m => new MeetingDraft(m)).ToList();
+
+    static string Duration(TimeSpan time) => string.Join(' ', new[]
+    {
+        time.Hours switch { 0 => "", 1 => "1 hour", var hours => $"{hours} hours" },
+        time.Minutes == 0 ? "" : $"{time.Minutes} min",
+    }.Where(part => part != ""));
+}

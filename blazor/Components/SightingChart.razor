@@ -1,0 +1,33 @@
+<section>
+    <div class="system-head">
+        <div>
+            <h2>@(months[^1].Count > 0 ? $"{CsrNames.Plural(months[^1].Count, "dog")} seen in {Month:MMMM}, {months[^2].Count} in {months[^2].Month:MMMM}" : $"No dogs recorded in {Month:MMMM}")</h2>
+            <p>Dogs seen per month</p>
+        </div>
+        <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add sighting</button>
+    </div>
+    <ol class="columns">
+        @foreach (var (month, count) in months)
+        {
+            <li><b>@(count == 0 ? "–" : count)</b><i style="height:@(FormattableString.Invariant($"{count * 8.0 / Math.Max(1, months.Max(m => m.Count)):0.##}"))rem"></i><span>@month.ToString("MMM")</span></li>
+        }
+    </ol>
+    <ul class="lines entries">
+        @foreach (var item in Sightings.Where(s => s.Date >= Month))
+        {
+            <li><time>@item.Date.ToString("d MMM")</time><div>@CsrNames.Plural(item.Count, CsrNames.Animals[item.Animal].ToLowerInvariant())@(item.Location == "" ? "" : $", {item.Location}")@if (item.Note != "") { <small>@item.Note</small> }</div><EditButton Label="@($"Edit sighting on {item.Date:d MMMM}")" OnClick="() => OnEdit.InvokeAsync(item)" /></li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<AnimalSighting> Sightings { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Month { get; set; }
+    /// <summary>Asks the page to open the form for a sighting, or for a new one when there is none.</summary>
+    [Parameter, EditorRequired] public EventCallback<AnimalSighting?> OnEdit { get; set; }
+
+    List<(DateOnly Month, int Count)> months = [];
+
+    protected override void OnParametersSet() => months = Enumerable.Range(1 - MonthlyReportReader.ChartMonths, MonthlyReportReader.ChartMonths).Select(offset => Month.AddMonths(offset))
+        .Select(month => (month, Sightings.Where(s => s.Animal == "DOG" && s.Date >= month && s.Date < month.AddMonths(1)).Sum(s => s.Count))).ToList();
+}

@@ -1,0 +1,28 @@
+@inject SectionWriter Writer
+
+<EditorDialog Title="Edit CCTV" Date="Date" SaveLabel="Save CCTV" SavedMessage="CCTV saved" Narrow
+              Save="user => Writer.SaveCamerasAsync(user, DepartmentId, Date, draft)" OnClosed="OnClosed">
+    <label class="wide">Total cameras<input type="number" min="0" max="100000" required @bind="draft.Total" /></label>
+    <label class="half">Faulty<input type="number" min="0" max="100000" required @bind="draft.Faulty" /></label>
+    <label class="half">Waiting for repair<input type="number" min="0" max="100000" required @bind="draft.Waiting" /></label>
+    <label class="half">Repairing<input type="number" min="0" max="100000" required @bind="draft.Repairing" /></label>
+    <label class="half">New installation<input type="number" min="0" max="100000" required @bind="draft.Installing" /></label>
+    @if (draft.Faulty > 0)
+    {
+        <label class="wide">Reason for faulty cameras<textarea rows="2" required maxlength="2000" @bind="draft.FaultReason"></textarea></label>
+    }
+</EditorDialog>
+
+@code {
+    [Parameter] public ReportSettings? Settings { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    CameraDraft draft = new();
+
+    protected override void OnInitialized()
+    {
+        if (Settings is { } s) draft = new() { Total = s.CameraCount, Faulty = s.CamerasFaulty, Waiting = s.CamerasWaiting, Repairing = s.CamerasRepairing, Installing = s.CamerasInstalling, FaultReason = s.CameraFaultReason };
+    }
+}

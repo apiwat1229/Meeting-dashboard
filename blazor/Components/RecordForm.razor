@@ -1,0 +1,83 @@
+@inject MonthlyReportWriter Writer
+
+<EditorDialog Title="@($"{Verb} {Record.Kind}")" SaveLabel="@($"{(IsNew ? "Add" : "Save")} {Record.Kind}")" SavedMessage="@($"{char.ToUpperInvariant(Record.Kind[0])}{Record.Kind[1..]} {(IsNew ? "added" : "saved")}")" Narrow
+              Save="user => Writer.SaveAsync(user, DepartmentId, draft)" Delete="@(IsNew ? null : user => Writer.DeleteAsync(user, DepartmentId, Record))" ItemKind="@Record.Kind" OnClosed="OnClosed">
+    <DeleteQuestion>Delete this @Record.Kind@(PhotoCount switch { 0 => "", 1 => " and its photo", _ => $" and its {PhotoCount} photos" })? This cannot be undone.</DeleteQuestion>
+    <ChildContent>
+        @switch (draft)
+        {
+            case CsrMetric metric:
+                <label class="wide">Result name<input required maxlength="80" @bind="metric.Label" /></label>
+                <label>Number<input type="number" min="0" required @bind="metric.Value" /></label>
+                <label>Out of (optional)<input type="number" min="1" @bind="metric.Target" /></label>
+                <label>Unit (optional)<input maxlength="20" @bind="metric.Unit" /></label>
+                <label class="wide">Note (optional)<input maxlength="160" @bind="metric.Note" /></label>
+                <label>Position<input type="number" min="0" required @bind="metric.SortOrder" /></label>
+                break;
+            case CsrEvent item:
+                <label class="wide">Title<input required maxlength="180" @bind="item.Title" /></label>
+                <label class="half">Date<input type="date" required @bind="item.StartDate" /></label>
+                <label class="half">End date (optional)<input type="date" @bind="item.EndDate" /></label>
+                <label class="wide">Result or detail (optional)<textarea rows="4" maxlength="4000" @bind="item.Detail"></textarea></label>
+                @if (IsNew) { <p class="wide hint">You can add photos after the activity is added.</p> }
+                break;
+            case CsrFollowUp item:
+                <label class="wide">Title<input required maxlength="180" @bind="item.Title" /></label>
+                <label class="wide">Responsible (optional)<input maxlength="120" @bind="item.Responsible" /></label>
+                <label>Raised<input type="date" required @bind="item.RaisedDate" /></label>
+                <label>Due (optional)<input type="date" @bind="item.DueDate" /></label>
+                <label>Closed (when finished)<input type="date" @bind="item.ClosedDate" /></label>
+                <label class="wide">Detail or next step (optional)<textarea rows="3" maxlength="4000" @bind="item.Detail"></textarea></label>
+                <label class="wide check"><input type="checkbox" @bind="item.IsSafety" />Safety risk</label>
+                break;
+            case CsrPatrol patrol:
+                <label>Patrol date<input type="date" required @bind="patrol.PatrolDate" /></label>
+                <label class="wide">Note (optional)<input maxlength="240" @bind="patrol.Note" /></label>
+                <fieldset class="wide">
+                    <legend>Findings</legend>
+                    <p class="hint">Areas without a finding are recorded as normal.</p>
+                    @foreach (var (finding, index) in patrol.Findings.Select((finding, index) => (finding, index)))
+                    {
+                        <div class="finding" role="group" aria-label="Finding @(index + 1)" @key="finding">
+                            <label>Area<select @bind="finding.Area">@Options(CsrNames.Areas)</select></label>
+                            <label>Type<select @bind="finding.Category">@Options(CsrNames.Findings)</select></label>
+                            <button type="button" class="icon" title="Remove finding" aria-label="Remove finding @(index + 1)" @onclick="() => patrol.Findings.Remove(finding)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" /></svg></button>
+                            <label class="wide">What was found<input required maxlength="500" @bind="finding.Detail" /></label>
+                            <label class="wide">Action (optional)<input maxlength="500" @bind="finding.Action" /></label>
+                        </div>
+                    }
+                    <button type="button" class="quiet" @onclick="() => patrol.Findings.Add(new())">Add finding</button>
+                </fieldset>
+                break;
+            case AnimalSighting item:
+                <label>Date<input type="date" required @bind="item.Date" /></label>
+                <label>Animal<select @bind="item.Animal">@Options(CsrNames.Animals)</select></label>
+                <label>How many<input type="number" min="1" required @bind="item.Count" /></label>
+                <label class="wide">Location (optional)<input maxlength="120" @bind="item.Location" /></label>
+                <label class="wide">What was done (optional)<textarea rows="3" maxlength="500" @bind="item.Note"></textarea></label>
+                break;
+            case GroundsJob item:
+                <label class="half">Date<input type="date" required @bind="item.Date" /></label>
+                <label class="half">Job<select @bind="item.Job">@Options(CsrNames.Jobs)</select></label>
+                <label class="wide">Note (optional)<textarea rows="3" maxlength="500" @bind="item.Note"></textarea></label>
+                break;
+        }
+    </ChildContent>
+</EditorDialog>
+
+@code {
+    /// <summary>The record to edit, or a new one with Id 0.</summary>
+    [Parameter, EditorRequired] public CsrRecord Record { get; set; } = null!;
+    [Parameter] public int PhotoCount { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    CsrRecord draft = null!;
+
+    bool IsNew => Record.Id == 0;
+    string Verb => IsNew ? "Add" : "Edit";
+
+    protected override void OnInitialized() => draft = Record.Copy();
+
+    static RenderFragment Options(OrderedDictionary<string, string> names) => @<text>@foreach (var (key, name) in names) { <option value="@key">@name</option> }</text>;
+}

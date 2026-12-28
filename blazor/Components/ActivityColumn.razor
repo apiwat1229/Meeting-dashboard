@@ -1,0 +1,32 @@
+<section>
+    <div class="system-head"><h2><span>@Number.</span> @Title</h2>@if (CanEdit) { <EditButton Label="@($"Edit {Title.ToLowerInvariant()}")" OnClick="OnEdit" /> }</div>
+    @if (List.Items.Count == 0 && List.Issues.Count == 0)
+    {
+        <p class="nothing">@Empty</p>
+    }
+    else
+    {
+        <ul class="lines">
+            @foreach (var (item, index) in List.Items.Select((item, index) => (item, index)))
+            {
+                <li><span>@Number.@(index + 1)</span><div>@item.Content</div>@if (item.Completed) { <em class="good">Done</em> }
+                    <PhotoButton Name="@item.Content" Count="List.Photos[item.Id].Count()" OnClick="() => OnPhotos.InvokeAsync(item)" />
+                </li>
+            }
+            @foreach (var (issue, index) in List.Issues.Select((issue, index) => (issue, index)))
+            {
+                <li><span>@Number.@(List.Items.Count + index + 1)</span><div>@issue.Title<small>Issue</small></div><em class="@(issue.State == IssueState.Closed ? "good" : issue.Severity == Severity.High ? "bad" : "warn")">@(issue.State == IssueState.Closed ? "Done" : issue.Severity.ToString())</em></li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public int Number { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public ActivityList List { get; set; } = null!;
+    [Parameter, EditorRequired] public string Empty { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Activity> OnPhotos { get; set; }
+}

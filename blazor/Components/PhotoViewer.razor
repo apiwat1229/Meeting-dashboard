@@ -1,0 +1,144 @@
+@inject IJSRuntime JS
+@inject PhotoWriter Writer
+@inject ILogger<PhotoViewer> Logger
+
+<dialog class="editor photos" @ref="dialog" aria-labelledby="photos-title" @onclose="() => OnClosed.InvokeAsync()">
+    <header>
+        <h2 id="photos-title">@Title</h2>
+        @if (Owner.Date is { } date && date != DailyReportReader.Today) { <p>Adding or deleting photos changes the report for @date.ToString("dddd d MMMM yyyy") only.</p> }
+    </header>
+    <div class="photos-body">
+        @ChildContent
+        @if (Current is { } photo)
+        {
+            <figure>
+                <div class="stage">
+                    @if (PhotoStore.IsVideo(photo.Url)) { <video @key="photo.Id" src="@photo.Url" controls playsinline></video> }
+                    else { <a @key="photo.Id" href="@photo.Url" target="_blank" title="Open full size"><img src="@photo.Url" alt="@Name(photo)" /></a> }
+                </div>
+                <figcaption>
+                    @if (Photos.Count > 1) { <button type="button" class="icon" aria-label="Previous photo" @onclick="() => Move(-1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button> }
+                    <span aria-live="polite">@(Photos.IndexOf(photo) + 1) of @Photos.Count</span>
+                    @if (Photos.Count > 1) { <button type="button" class="icon" aria-label="Next photo" @onclick="() => Move(1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button> }
+                    @if (photo.Caption is { } caption) { <strong>@caption</strong> }
+                </figcaption>
+            </figure>
+            @if (Photos.Count > 1)
+            {
+                <ul class="thumbs">
+                    @foreach (var item in Photos)
+                    {
+                        <li @key="item.Id">
+                            <button type="button" aria-label="Show @Name(item).ToLowerInvariant()" aria-current="@(item == photo ? "true" : null)" @onclick="() => Show(item)">
+                                @if (PhotoStore.IsVideo(item.Url)) { <span>Video</span> } else { <img src="@item.Url" alt="" loading="lazy" /> }
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else { <p class="nothing">No photos yet.</p> }
+        @Below
+    </div>
+    <footer>
+        @if (problems.Count > 0) { <div class="login-error" role="alert">@foreach (var problem in problems) { <p>@problem</p> }</div> }
+        @if (confirming)
+        {
+            <p role="alert">Delete this photo from @(Owner.CaseId is not null ? "this case" : Owner.EventId is not null ? "this activity" : "this day’s report")? This cannot be undone.</p>
+            <button type="button" @onclick="() => confirming = false">Keep photo</button>
+            <button type="button" class="danger" disabled="@(status is not null)" @onclick="Delete">Delete photo</button>
+        }
+        else
+        {
+            @if (Current is not null) { <button type="button" class="quiet danger-text" disabled="@(status is not null)" @onclick="() => { confirming = true; problems.Clear(); }">Delete photo</button> }
+            <span role="status">@(status ?? "JPG, PNG, WebP or GIF, up to 5 MB each")</span>
+            <button type="button" @onclick="CloseDialog">Close</button>
+            <label class="primary @(status is null ? null : "is-busy")">Add photos<InputFile multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled="@(status is not null)" OnChange="Add" /></label>
+        }
+    </footer>
+</dialog>
+
+@code {
+    const int MaxFiles = 20;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public PhotoOwner Owner { get; set; } = null!;
+    [Parameter, EditorRequired] public List<Photo> Photos { get; set; } = [];
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    /// <summary>Text to show above the photos.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Text to show under the photos.</summary>
+    [Parameter] public RenderFragment? Below { get; set; }
+    /// <summary>Called after each change, so the page reads the photos again.</summary>
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClosed { get; set; }
+    [CascadingParameter] Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    ElementReference dialog;
+    int index;
+    bool confirming;
+    string? status;
+    readonly List<string> problems = [];
+
+    // The list can get shorter while this is open.
+    Photo? Current => Photos.Count == 0 ? null : Photos[Math.Min(index, Photos.Count - 1)];
+
+    string Name(Photo photo) => $"Photo {Photos.IndexOf(photo) + 1} of {Photos.Count}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("dashboard.openDialog", dialog);
+    }
+
+    async Task CloseDialog() => await JS.InvokeVoidAsync("dashboard.closeDialog", dialog);
+
+    void Move(int step) => Show(Photos[(Photos.IndexOf(Current!) + step + Photos.Count) % Photos.Count]);
+    // The delete question is about the photo on screen, so it never stays for another one.
+    void Show(Photo photo) => (index, confirming) = (Photos.IndexOf(photo), false);
+
+    async Task Add(InputFileChangeEventArgs change)
+    {
+        if (status is not null) return;
+        problems.Clear();
+        if (change.FileCount > MaxFiles) { problems.Add($"Choose up to {MaxFiles} photos at a time."); return; }
+        var user = (await Authentication).User;
+        var known = Photos.Select(p => p.Id).ToHashSet();
+        foreach (var (file, number) in change.GetMultipleFiles(MaxFiles).Select((file, i) => (file, i + 1)))
+        {
+            status = change.FileCount == 1 ? "Adding photo…" : $"Adding photo {number} of {change.FileCount}…";
+            StateHasChanged();
+            if (await AddOne(user, file) is { } problem) problems.Add($"{file.Name}: {problem}");
+        }
+        await OnChanged.InvokeAsync();
+        // Shows the first new photo.
+        if (Photos.FindIndex(p => !known.Contains(p.Id)) is >= 0 and var added) index = added;
+        status = null;
+    }
+
+    async Task<string?> AddOne(System.Security.Claims.ClaimsPrincipal user, IBrowserFile file)
+    {
+        if (file.Size > PhotoWriter.MaxBytes) return "This photo is larger than 5 MB.";
+        try
+        {
+            using var bytes = new MemoryStream();
+            await using (var stream = file.OpenReadStream(PhotoWriter.MaxBytes)) await stream.CopyToAsync(bytes);
+            return await Writer.AddAsync(user, DepartmentId, Owner, bytes.ToArray());
+        }
+        catch (Exception error)
+        {
+            Logger.LogWarning(error, "Could not read a photo from the browser");
+            return "The photo could not be sent. Try again.";
+        }
+    }
+
+    async Task Delete()
+    {
+        if (status is not null || Current is not { } photo) return;
+        index = Photos.IndexOf(photo);
+        status = "Deleting photo…";
+        problems.Clear();
+        if (await Writer.DeleteAsync((await Authentication).User, DepartmentId, Owner, photo.Id) is { } problem) problems.Add(problem);
+        await OnChanged.InvokeAsync();
+        (status, confirming) = (null, false);
+    }
+}

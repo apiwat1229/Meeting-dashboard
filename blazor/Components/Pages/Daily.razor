@@ -1,0 +1,222 @@
+@page "/dashboard/{Code}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IDbContextFactory<DashboardDb> Factory
+@inject DailyReportReader Reader
+@inject DayCopier Copier
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<PageTitle>@(department?.Name ?? "Daily status") daily status</PageTitle>
+
+@if (department is not null)
+{
+    <header class="bar">
+        <div>
+            <h1>@department.Name daily status and operations</h1>
+            <p>@date.ToString("dddd d MMMM yyyy")</p>
+        </div>
+        <nav aria-label="Report">
+            @if (departments.Count > 1)
+            {
+                <select aria-label="Department" @onchange="e => Open((string)e.Value!, date)">
+                    @foreach (var item in departments) { <option value="@item.Code" selected="@(item.Id == department.Id)">@item.Name</option> }
+                </select>
+            }
+            <div class="bar-date">
+                <button type="button" aria-label="Previous day" @onclick="() => Open(department.Code, date.AddDays(-1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button>
+                <input type="date" aria-label="Report date" value="@date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" @onchange="PickDate" />
+                <button type="button" aria-label="Next day" disabled="@(date >= last)" @onclick="() => Open(department.Code, date.AddDays(1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>
+            </div>
+            @if (IsCsr) { <a href="@($"/dashboard/{Code}/monthly?month={date:yyyy-MM}")">Monthly overview</a> }
+            <button type="button" onclick="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">Full screen</button>
+            <form method="post" action="/logout" data-enhance="false"><button type="submit">Sign out</button></form>
+        </nav>
+    </header>
+
+    @if (report is not null)
+    {
+        @if (IsCsr)
+        {
+            <CsrBoard Report="report" History="history" Date="date" OnEditActivity="item => (editing, area, shown) = (Form.Activity, item.Area, item.Activity)" OnShow="ShowPhotos"
+                      OnEditProgram="project => (editing, edited) = (Form.Project, project)" OnEditFollowUp="issue => (editing, followUp) = (Form.FollowUp, issue)" />
+        }
+        else
+        {
+            <main class="page">
+                <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
+                <div class="band">
+                    <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" />
+                    <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" />
+                    <section class="focus">
+                        <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
+                        @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
+                        {
+                            <p class="nothing">No focus chosen for today.</p>
+                        }
+                        <ol>
+                            @foreach (var item in report.Focus)
+                            {
+                                <li><strong>@item.Name</strong>@foreach (var task in item.Tasks) { <span>@task</span> }</li>
+                            }
+                            @foreach (var note in report.FocusNotes) { <li><strong>@note</strong></li> }
+                        </ol>
+                    </section>
+                </div>
+                <div class="band">
+                    <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras">
+                        <Meetings>
+                            @if (report.Exists)
+                            {
+                                <CctvMeetings Settings="report.Settings" Cases="report.Cases" Photos="report.CasePhotos" OnEditMeetings="() => editing = Form.Meetings"
+                                              OnEditCase="item => (editing, meetingCase) = (Form.Case, item)" OnShowCase="item => (editing, meetingCase) = (Form.CasePhotos, item)" />
+                            }
+                        </Meetings>
+                    </SystemColumns>
+                    <section>
+                        <div class="system-head"><h2><span>7.</span> Other</h2><button type="button" class="add" @onclick="() => (editing, announcement) = (Form.Announcement, null)">Add announcement</button></div>
+                        @if (report.Announcements.Count == 0)
+                        {
+                            <p class="nothing">No announcements.</p>
+                        }
+                        else
+                        {
+                            <ul class="lines">
+                                @foreach (var item in report.Announcements)
+                                {
+                                    <li><div><strong>@item.Topic</strong>@if (item.Detail != "") { <small>@item.Detail</small> }</div>@if (item.Responsible != "") { <em>@item.Responsible</em> }<EditButton Label="@($"Edit {item.Topic}")" OnClick="() => (editing, announcement) = (Form.Announcement, item)" /></li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                </div>
+            </main>
+        }
+        @switch (editing)
+        {
+            case Form.Project: <ProjectForm Project="edited" Kind="@(IsCsr ? "program" : "project")" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Photos:
+                <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Photos="ShownPhotos" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                    <ChildContent>
+                        @if (IsCsr) { <p class="nothing">@CsrBoard.AreaName(shown.Area), @shown.ActivityDate.ToString("d MMMM yyyy")@(shown.Completed ? ", done" : shown.Progress > 0 ? $", {shown.Progress}%" : "")</p> }
+                    </ChildContent>
+                    <Below>
+                        @if (IsCsr && CsrBoard.Details(shown) is { Length: > 0 } details) { <p class="case-detail">@details</p> }
+                    </Below>
+                </PhotoViewer>
+                break;
+            case Form.Activity: <ActivityDetailsForm Activity="shown" Area="area" PhotoCount="@(shown is null ? 0 : report.Today.Photos[shown.Id].Count())" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.FollowUp: <FollowUpForm Issue="followUp" Report="report" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Meetings: <MeetingsForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Case: <CaseForm Case="meetingCase" PhotoCount="@(meetingCase is null ? 0 : report.CasePhotos[meetingCase.Id].Count())" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
+            case Form.CasePhotos:
+                <PhotoViewer Title="@meetingCase!.Title" Owner="PhotoOwner.Of(meetingCase)" Photos="report.CasePhotos[meetingCase.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                    @if (meetingCase.MeetingDate is { } met) { <p class="nothing">Meeting on @met.ToString("d MMMM yyyy")</p> }
+                    @if (meetingCase.Detail != "") { <p class="case-detail">@meetingCase.Detail</p> }
+                </PhotoViewer>
+                break;
+            case Form.Announcement: <AnnouncementForm Announcement="announcement" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
+        }
+    }
+    <p class="saved" role="status">@if (message is not null) { <span @key="messageId">@message</span> }</p>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "date")] string? DateText { get; set; }
+    [CascadingParameter] Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    readonly CancellationTokenSource left = new();
+    // The last day to open is tomorrow once its report exists, which is from 22:00.
+    DateOnly today, last, date;
+    Department? department;
+    List<Department> departments = [];
+    DailyReport? report;
+    ProjectView? edited;
+    Announcement? announcement;
+    List<PhotoActivity> history = [];
+    Activity? shown;
+    WorkArea area;
+    Issue? followUp;
+    MeetingCase? meetingCase;
+    Form editing;
+    string? message;
+    int messageId;
+
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos, Activity, FollowUp }
+
+    bool IsCsr => department?.Code == Department.Csr;
+    // The photo history also opens activities from earlier reports.
+    List<Photo> ShownPhotos => shown!.ReportDate == date ? report!.Today.Photos[shown.Id].ToList() : history.Find(h => h.Activity.Id == shown.Id)?.Photos ?? [];
+
+    // A screen that stays open moves on to the new day by itself, but never while someone is filling in a form.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(left.Token))
+            {
+                if (DailyReportReader.Today == today || editing != Form.None) continue;
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose() => left.Cancel();
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    async Task LoadAsync()
+    {
+        today = DailyReportReader.Today;
+        // Going to another day or department closes the form, so it can never save into the wrong report.
+        editing = Form.None;
+        var user = (await Authentication).User;
+        departments = await Reader.DepartmentsAsync(user);
+        department = departments.FirstOrDefault(d => d.Code == Code);
+        if (department is null)
+        {
+            Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(user.FindFirst("department")!.Value)}");
+            return;
+        }
+        await using (var db = await Factory.CreateDbContextAsync())
+            last = await db.Days.AnyAsync(d => d.DepartmentId == department.Id && d.ReportDate == today.AddDays(1)) ? today.AddDays(1) : today;
+        date = DateOnly.TryParseExact(DateText, "yyyy-MM-dd", out var asked) && asked <= last ? asked : today;
+        await Copier.EnsureAsync(department.Id, date);
+        await ReadAsync();
+    }
+
+    async Task ReadAsync()
+    {
+        // Both change together, because one page shows them.
+        var past = IsCsr ? await Reader.ReadPhotoHistoryAsync(department!.Id, date) : [];
+        (report, history) = (await Reader.ReadAsync(department!.Id, date), past);
+    }
+
+    void ShowPhotos(Activity activity) => (editing, shown) = (Form.Photos, activity);
+
+    async Task FormClosed(string? result)
+    {
+        editing = Form.None;
+        // Also after Cancel: the form may have reported that someone else changed the data.
+        await ReadAsync();
+        if (result is not null) (message, messageId) = (result, messageId + 1);
+    }
+
+    void PickDate(ChangeEventArgs change)
+    {
+        if (DateOnly.TryParseExact((string?)change.Value, "yyyy-MM-dd", out var picked)) Open(department!.Code, picked);
+    }
+
+    void Open(string code, DateOnly day) =>
+        Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(code)}{(day == today ? "" : $"?date={day:yyyy-MM-dd}")}");
+}
