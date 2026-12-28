@@ -43,6 +43,8 @@ button:disabled { cursor: default; opacity: .45; }
 .login-form [type=submit] { height: 3.1rem; border: 0; border-radius: 6px; background: #f5ad36; color: var(--navy); font-weight: 650; }
 .login-form [type=submit]:hover { background: #ffc35c; }
 .login-form [type=submit]:focus-visible { outline-color: #fff; }
+.login-form .login-remember { display: flex; align-items: center; gap: .6rem; justify-self: start; margin-bottom: 1.15rem; font-weight: 400; cursor: pointer; }
+.login-form .login-remember input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #f5ad36; cursor: pointer; }
 .login-password { position: relative; }
 .login-password input { padding-right: 4.5rem; }
 .login-password button { position: absolute; top: .4rem; right: .4rem; height: 2.3rem; padding: 0 .6rem; border: 0; border-radius: 4px; background: none; color: var(--blue); font-weight: 600; }
