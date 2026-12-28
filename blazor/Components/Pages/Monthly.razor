@@ -1,0 +1,185 @@
+@page "/dashboard/{Code}/monthly"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject DailyReportReader Daily
+@inject MonthlyReportReader Reader
+@inject NavigationManager Navigation
+
+<PageTitle>CSR &amp; GA monthly overview</PageTitle>
+
+@if (report is not null && department is not null)
+{
+    <header class="bar">
+        <div>
+            <h1>@department.Name monthly overview</h1>
+            <p>@month.ToString("MMMM yyyy")</p>
+        </div>
+        <nav aria-label="Report">
+            <div class="bar-date">
+                <button type="button" aria-label="Previous month" disabled="@(month.Year <= 2000 && month.Month == 1)" @onclick="() => Open(month.AddMonths(-1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button>
+                <input type="month" aria-label="Month" value="@month.ToString("yyyy-MM")" @onchange="PickMonth" />
+                <button type="button" aria-label="Next month" disabled="@(month.Year >= 2099 && month.Month == 12)" @onclick="() => Open(month.AddMonths(1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>
+            </div>
+            <a href="@DailyPath">Daily view</a>
+            <button type="button" onclick="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">Full screen</button>
+            <form method="post" action="/logout" data-enhance="false"><button type="submit">Sign out</button></form>
+        </nav>
+    </header>
+
+    <main class="page monthly">
+        <section class="panel">
+            <div class="system-head"><div><h2>Results this month</h2></div><button type="button" class="add" @onclick="() => editing = new CsrMetric { Month = month, SortOrder = report.Metrics.Count == 0 ? 0 : report.Metrics.Max(m => m.SortOrder) + 1 }">Add result</button></div>
+            @if (report.Metrics.Count == 0) { <p class="nothing">No results yet. Add numbers such as farmers trained or trees donated.</p> }
+            <ul class="metrics">
+                @foreach (var item in report.Metrics)
+                {
+                    <li>
+                        <span>@item.Label</span><EditButton Label="@($"Edit {item.Label}")" OnClick="() => editing = item" />
+                        <strong>@item.Value.ToString("N0")@if (item.Target is not null || item.Unit != "") { @(" ")<small>@(item.Target is { } target ? $"of {target:N0} " : "")@item.Unit</small> }</strong>
+                        @if (item.Note != "") { <p>@item.Note</p> }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <div class="band two">
+            <section>
+                <div class="system-head"><div><h2>Requests and repairs</h2><p>@report.FollowUps.Count(IsOpen) open at the end of the month</p></div><button type="button" class="add" @onclick="() => editing = new CsrFollowUp { RaisedDate = DefaultDay }">Add follow-up</button></div>
+                @if (report.FollowUps.Count == 0) { <p class="nothing">Nothing to follow up this month.</p> }
+                <ul class="lines">
+                    @foreach (var item in report.FollowUps.OrderByDescending(IsOpen))
+                    {
+                        <li class="@(IsOpen(item) ? null : "is-closed")">
+                            <div>@item.Title@if (item.Detail != "") { <small class="pre">@item.Detail</small> }</div>
+                            <div class="side">
+                                @if (item.IsSafety) { <em class="warn">Safety</em> }
+                                @if (item.Responsible != "") { <em>@item.Responsible</em> }
+                                <small>@When(item)</small>
+                            </div>
+                            <EditButton Label="@($"Edit {item.Title}")" OnClick="() => editing = item" />
+                        </li>
+                    }
+                </ul>
+            </section>
+            <section>
+                <div class="system-head"><div><h2>CSR activities</h2></div><button type="button" class="add" @onclick="() => editing = new CsrEvent { StartDate = DefaultDay }">Add activity</button></div>
+                @if (report.Events.Count == 0) { <p class="nothing">No activities recorded this month.</p> }
+                <ul class="lines">
+                    @foreach (var item in report.Events)
+                    {
+                        <li>
+                            <time>@Days(item)</time>
+                            <div><button type="button" class="open" @onclick="() => shown = item">@item.Title</button>@if (item.Detail != "") { <small class="pre">@item.Detail</small> }</div>
+                            <PhotoButton Name="@item.Title" Count="report.Photos[item.Id].Count()" OnClick="() => shown = item" />
+                            <EditButton Label="@($"Edit {item.Title}")" OnClick="() => editing = item" />
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+
+        @if (report.Events.Where(e => report.Photos.Contains(e.Id)).ToList() is { Count: > 0 } field)
+        {
+            <section class="panel">
+                <div class="system-head"><div><h2>From the field</h2></div></div>
+                <ul class="cards">
+                    @foreach (var item in field)
+                    {
+                        var photos = report.Photos[item.Id].ToList();
+                        <li @key="item.Id">
+                            <button type="button" @onclick="() => shown = item">
+                                <img src="@photos[0].Url" alt="" loading="lazy" decoding="async" />
+                                <strong>@item.Title</strong>
+                                <span>@Days(item)@(photos.Count > 1 ? $", {photos.Count} photos" : "")</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <PatrolTable @key="month" Patrols="report.Patrols" OnEdit="patrol => editing = patrol ?? new CsrPatrol { PatrolDate = DefaultDay }" />
+        <div class="band two">
+            <SightingChart Sightings="report.Sightings" Month="month" OnEdit="sighting => editing = sighting ?? new AnimalSighting { Date = DefaultDay }" />
+            <GroundsTable Jobs="report.Jobs" Month="month" OnEdit="job => editing = job ?? new GroundsJob { Date = DefaultDay }" />
+        </div>
+    </main>
+
+    @if (editing is not null)
+    {
+        <RecordForm Record="editing" PhotoCount="@(editing is CsrEvent item ? report.Photos[item.Id].Count() : 0)" DepartmentId="department.Id" OnClosed="FormClosed" />
+    }
+    @if (shown is not null)
+    {
+        <PhotoViewer Title="@shown.Title" Owner="PhotoOwner.Of(shown)" Photos="report.Photos[shown.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+            <ChildContent><p class="nothing">@Days(shown)</p></ChildContent>
+            <Below>@if (shown.Detail != "") { <p class="case-detail">@shown.Detail</p> }</Below>
+        </PhotoViewer>
+    }
+    <p class="saved" role="status">@if (message is not null) { <span @key="messageId">@message</span> }</p>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "month")] string? MonthText { get; set; }
+    [CascadingParameter] Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    /// <summary>The first day of the month on screen.</summary>
+    DateOnly month;
+    Department? department;
+    MonthlyReport? report;
+    CsrRecord? editing;
+    CsrEvent? shown;
+    string? message;
+    int messageId;
+
+    static DateOnly ThisMonth => First(DailyReportReader.Today);
+    static DateOnly First(DateOnly day) => new(day.Year, day.Month, 1);
+    static bool TryMonth(string? text, out DateOnly month) => DateOnly.TryParseExact(text, "yyyy-MM", out month) && month.Year is >= 2000 and <= 2099;
+
+    DateOnly End => month.AddMonths(1).AddDays(-1);
+    /// <summary>Today when it is in this month, otherwise the nearest day that is.</summary>
+    DateOnly DefaultDay => DailyReportReader.Today < month ? month : DailyReportReader.Today > End ? End : DailyReportReader.Today;
+    string DailyPath => $"/dashboard/{Uri.EscapeDataString(department!.Code)}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Going to another month closes the form.
+        (editing, shown) = (null, null);
+        var user = (await Authentication).User;
+        department = (await Daily.DepartmentsAsync(user)).FirstOrDefault(d => d.Code == Department.Csr && d.Code == Code);
+        // Only CSR and GA has a monthly page. Everyone else goes to their own dashboard.
+        if (department is null)
+        {
+            Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(user.FindFirst("department")!.Value)}");
+            return;
+        }
+        month = TryMonth(MonthText, out var asked) ? asked : ThisMonth;
+        await ReadAsync();
+    }
+
+    async Task ReadAsync() => report = await Reader.ReadAsync(department!.Id, month);
+
+    async Task FormClosed(string? result)
+    {
+        (editing, shown) = (null, null);
+        // Also after Cancel: the form may have reported that someone else changed the data.
+        await ReadAsync();
+        if (result is not null) (message, messageId) = (result, messageId + 1);
+    }
+
+    void PickMonth(ChangeEventArgs change)
+    {
+        if (TryMonth((string?)change.Value, out var picked)) Open(picked);
+    }
+
+    void Open(DateOnly to) => Navigation.NavigateTo($"{DailyPath}/monthly{(to == ThisMonth ? "" : $"?month={to:yyyy-MM}")}");
+
+    // Seen from the end of the month on screen, so an earlier month keeps showing what was open then.
+    bool IsOpen(CsrFollowUp item) => item.ClosedDate is null || item.ClosedDate > End;
+
+    string When(CsrFollowUp item) => !IsOpen(item) ? $"Closed {item.ClosedDate:d MMM}"
+        : item.DueDate is { } due ? $"{(due < DailyReportReader.Today ? "Overdue, was due" : "Due")} {due:d MMM}" : $"Raised {item.RaisedDate:d MMM}";
+
+    static string Days(CsrEvent item) => item.EndDate is { } end && end != item.StartDate ? $"{item.StartDate:d MMM} to {end:d MMM}" : item.StartDate.ToString("d MMM");
+}

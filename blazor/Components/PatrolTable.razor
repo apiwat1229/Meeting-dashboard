@@ -1,0 +1,88 @@
+<section class="panel">
+    <div class="system-head">
+        <div>
+            <h2>@(longest.Streak >= 3 ? $"{CsrNames.Areas[longest.Area]} has had a finding in each of the last {longest.Streak} resident patrols" : "Resident patrols")</h2>
+            @if (Patrols.Count > 0) { <p>@CsrNames.Plural(Patrols.Count, "patrol") in six months. Select a colored cell to read it, or a date to edit the patrol.</p> }
+        </div>
+        <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add patrol</button>
+    </div>
+    @if (Patrols.Count == 0) { <p class="nothing">No patrols recorded in these six months.</p> }
+    else
+    {
+        <div class="patrols">
+            <div class="heat">
+                <div class="scroll">
+                    <table style="min-width:@(9 + Patrols.Count * 2.4)rem">
+                        <thead>
+                            <tr>
+                                <th scope="col">Area</th>
+                                @foreach (var patrol in Patrols)
+                                {
+                                    <th scope="col"><button type="button" title="@(patrol.Note == "" ? null : patrol.Note)" aria-label="Edit patrol on @patrol.PatrolDate.ToString("d MMMM")" @onclick="() => OnEdit.InvokeAsync(patrol)">@patrol.PatrolDate.Day@(patrol.Note == "" ? "" : "*")<br />@patrol.PatrolDate.ToString("MMM")</button></th>
+                                }
+                                <th scope="col">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (area, name) in CsrNames.Areas)
+                            {
+                                <tr>
+                                    <th scope="row">@name</th>
+                                    @foreach (var patrol in Patrols)
+                                    {
+                                        var count = patrol.Findings.Count(f => f.Area == area);
+                                        <td>
+                                            @if (count > 0) { <button type="button" class="cell level-@Math.Min(count, 3)" aria-pressed="@(selected == (patrol.Id, area) ? "true" : "false")" aria-label="@name, @patrol.PatrolDate.ToString("d MMMM"), @CsrNames.Plural(count, "finding")" @onclick="() => selected = (patrol.Id, area)">@count</button> }
+                                            else { <span class="cell" title="Normal"><span class="sr-only">Normal</span></span> }
+                                        </td>
+                                    }
+                                    <td class="total">@all.Count(f => f.Area == area)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="heat-key" aria-hidden="true"><span><i></i>Normal</span><span><i class="level-1"></i>1 finding</span><span><i class="level-2"></i>2</span><span><i class="level-3"></i>3 or more</span></p>
+                <div class="finding-detail" aria-live="polite">
+                    @if (Patrols.Find(p => p.Id == selected?.Patrol) is { } open && open.Findings.Where(f => f.Area == selected?.Area).ToList() is { Count: > 0 } details)
+                    {
+                        <strong>@CsrNames.Areas[selected!.Value.Area], @open.PatrolDate.ToString("d MMMM")</strong>
+                        <ul>@foreach (var finding in details) { <li>@finding.Detail@if (finding.Action != "") { <small>Action: @finding.Action</small> }</li> }</ul>
+                    }
+                    else { <p class="nothing">No cell selected.</p> }
+                </div>
+                @if (Patrols.Any(p => p.Note != "")) { <ul class="patrol-notes">@foreach (var patrol in Patrols.Where(p => p.Note != "")) { <li>* @patrol.PatrolDate.ToString("d MMM"): @patrol.Note</li> }</ul> }
+            </div>
+            <div>
+                <h3>What patrols find</h3>
+                @if (all.Count == 0) { <p class="nothing">No findings recorded.</p> }
+                <dl class="finding-types">
+                    @foreach (var (name, count) in types)
+                    {
+                        <div><dt>@name</dt><dd><i style="width:@(count * 100 / types[0].Count)%"></i><b>@count</b></dd></div>
+                    }
+                </dl>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Six months of patrols, oldest first.</summary>
+    [Parameter, EditorRequired] public List<CsrPatrol> Patrols { get; set; } = [];
+    /// <summary>Asks the page to open the form for a patrol, or for a new one when there is none.</summary>
+    [Parameter, EditorRequired] public EventCallback<CsrPatrol?> OnEdit { get; set; }
+
+    (int Patrol, string Area)? selected;
+    List<PatrolFinding> all = [];
+    List<(string Name, int Count)> types = [];
+    (string Area, int Streak) longest;
+
+    protected override void OnParametersSet()
+    {
+        all = Patrols.SelectMany(p => p.Findings).ToList();
+        types = CsrNames.Findings.Select(type => (type.Value, all.Count(f => f.Category == type.Key))).Where(type => type.Item2 > 0).OrderByDescending(type => type.Item2).ToList();
+        // How many patrols in a row, up to the latest, had a finding in the area.
+        longest = CsrNames.Areas.Keys.Select(area => (area, Enumerable.Reverse(Patrols).TakeWhile(p => p.Findings.Any(f => f.Area == area)).Count())).MaxBy(area => area.Item2);
+    }
+}

@@ -49,14 +49,15 @@ public partial class PhotoStore(string folder, IDbContextFactory<DashboardDb> fa
         catch (Exception error) { logger.LogError(error, "Could not delete unused photo files"); }
     }
 
-    /// <summary>Sends one photo of an activity or a CCTV case to someone who may see that department.</summary>
+    /// <summary>Sends one photo of an activity, a CCTV case or a monthly CSR activity to someone who may see that department.</summary>
     public async Task<IResult> SendAsync(string name, HttpContext context)
     {
         var url = Prefix + name;
         var (admin, code) = (context.User.IsInRole("ADMIN"), context.User.FindFirst("department")!.Value);
         await using var db = await factory.CreateDbContextAsync();
         var departments = db.Departments.Where(d => d.IsActive && (admin || d.Code == code)).Select(d => d.Id);
-        var allowed = await db.Media.AnyAsync(m => m.Url == url && (db.Activities.Any(a => a.Id == m.ActivityId && departments.Contains(a.DepartmentId)) || db.Cases.Any(c => c.Id == m.CaseId && departments.Contains(c.DepartmentId))));
+        var allowed = await db.Media.AnyAsync(m => m.Url == url && (db.Activities.Any(a => a.Id == m.ActivityId && departments.Contains(a.DepartmentId)) || db.Cases.Any(c => c.Id == m.CaseId && departments.Contains(c.DepartmentId))
+            || db.CsrEvents.Any(e => e.Id == m.EventId && departments.Contains(e.DepartmentId))));
         if (!allowed || PathOf(url) is not { } path || !File.Exists(path)) return Results.NotFound();
         context.Response.Headers.CacheControl = "private, no-store";
         context.Response.Headers.XContentTypeOptions = "nosniff";
@@ -66,11 +67,12 @@ public partial class PhotoStore(string folder, IDbContextFactory<DashboardDb> fa
     string? PathOf(string url) => url.StartsWith(Prefix) && StoredName.IsMatch(url[Prefix.Length..]) ? Path.Combine(folder, url[Prefix.Length..]) : null;
 }
 
-/// <summary>What photos belong to: an activity in one day’s report, or a CCTV case, which has no day.</summary>
-public record PhotoOwner(DateOnly? Date, int? ActivityId, string? CaseId)
+/// <summary>What photos belong to: an activity in one day’s report, or a CCTV case or monthly CSR activity, which have no report day.</summary>
+public record PhotoOwner(DateOnly? Date, int? ActivityId, string? CaseId, int? EventId)
 {
-    public static PhotoOwner Of(Activity activity) => new(activity.ReportDate, activity.Id, null);
-    public static PhotoOwner Of(MeetingCase item) => new(null, null, item.Id);
+    public static PhotoOwner Of(Activity activity) => new(activity.ReportDate, activity.Id, null, null);
+    public static PhotoOwner Of(MeetingCase item) => new(null, null, item.Id, null);
+    public static PhotoOwner Of(CsrEvent item) => new(null, null, null, item.Id);
 }
 
 /// <summary>Adds and deletes photos, with the same limits as src/app/api/images/route.ts.</summary>
@@ -88,7 +90,7 @@ public class PhotoWriter(IDbContextFactory<DashboardDb> factory, PhotoStore stor
             if (!await ExistsAsync(db, departmentId, owner)) return Gone;
             if (owner.CaseId is not null && await db.Media.CountAsync(m => m.CaseId == owner.CaseId) >= MaxPerCase) return $"A case can have up to {MaxPerCase} photos.";
             await store.SaveAsync(url, bytes);
-            db.Media.Add(new() { ActivityId = owner.ActivityId, CaseId = owner.CaseId, Url = url });
+            db.Media.Add(new() { ActivityId = owner.ActivityId, CaseId = owner.CaseId, EventId = owner.EventId, Url = url });
             await db.SaveChangesAsync();
             return null;
         });
@@ -101,7 +103,7 @@ public class PhotoWriter(IDbContextFactory<DashboardDb> factory, PhotoStore stor
         string? url = null;
         var problem = await RunAsync(user, departmentId, owner.Date, async db =>
         {
-            var photo = await db.Media.SingleOrDefaultAsync(m => m.Id == photoId && m.ActivityId == owner.ActivityId && m.CaseId == owner.CaseId);
+            var photo = await db.Media.SingleOrDefaultAsync(m => m.Id == photoId && m.ActivityId == owner.ActivityId && m.CaseId == owner.CaseId && m.EventId == owner.EventId);
             if (photo is null || !await ExistsAsync(db, departmentId, owner)) return Gone;
             url = photo.Url;
             db.Media.Remove(photo);
@@ -114,6 +116,7 @@ public class PhotoWriter(IDbContextFactory<DashboardDb> factory, PhotoStore stor
 
     static async Task<bool> ExistsAsync(DashboardDb db, int departmentId, PhotoOwner owner)
     {
+        if (owner.EventId is not null) return await db.CsrEvents.AnyAsync(e => e.Id == owner.EventId && e.DepartmentId == departmentId);
         if (owner.CaseId is null) return await db.Activities.AnyAsync(a => a.Id == owner.ActivityId && a.DepartmentId == departmentId && a.ReportDate == owner.Date);
         // Locked, so two people adding photos at once cannot pass the limit together.
         return (await db.Cases.FromSql($"SELECT * FROM cctv_meeting_cases WHERE id = {owner.CaseId} AND department_id = {departmentId} FOR UPDATE").AsNoTracking().ToListAsync()).Count > 0;

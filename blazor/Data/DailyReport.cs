@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,14 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
     public static TimeProvider Clock { get; set; } = TimeProvider.System;
     public static DateTime Now => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(Clock.GetUtcNow().UtcDateTime, "Asia/Bangkok");
     public static DateOnly Today => DateOnly.FromDateTime(Now);
+
+    /// <summary>The departments this person may open: every active one for administrators, and only their own for everyone else.</summary>
+    public async Task<List<Department>> DepartmentsAsync(ClaimsPrincipal user)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var (admin, own) = (user.IsInRole("ADMIN"), user.FindFirst("department")!.Value);
+        return await db.Departments.AsNoTracking().Where(d => d.IsActive && (admin || d.Code == own)).OrderBy(d => d.SortOrder).ThenBy(d => d.Name).ToListAsync();
+    }
 
     public async Task<DailyReport> ReadAsync(int departmentId, DateOnly date)
     {

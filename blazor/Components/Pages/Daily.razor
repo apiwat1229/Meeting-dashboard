@@ -28,6 +28,7 @@
                 <input type="date" aria-label="Report date" value="@date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" @onchange="PickDate" />
                 <button type="button" aria-label="Next day" disabled="@(date >= last)" @onclick="() => Open(department.Code, date.AddDays(1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>
             </div>
+            @if (IsCsr) { <a href="@($"/dashboard/{Code}/monthly?month={date:yyyy-MM}")">Monthly overview</a> }
             <button type="button" onclick="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">Full screen</button>
             <form method="post" action="/logout" data-enhance="false"><button type="submit">Sign out</button></form>
         </nav>
@@ -149,7 +150,7 @@
 
     enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos, Activity, FollowUp }
 
-    bool IsCsr => department?.Code == "CSR-GA";
+    bool IsCsr => department?.Code == Department.Csr;
     // The photo history also opens activities from earlier reports.
     List<Photo> ShownPhotos => shown!.ReportDate == date ? report!.Today.Photos[shown.Id].ToList() : history.Find(h => h.Activity.Id == shown.Id)?.Photos ?? [];
 
@@ -180,16 +181,11 @@
         // Going to another day or department closes the form, so it can never save into the wrong report.
         editing = Form.None;
         var user = (await Authentication).User;
-        var own = user.FindFirst("department")!.Value;
-        await using (var db = await Factory.CreateDbContextAsync())
-            departments = await db.Departments.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.SortOrder).ThenBy(d => d.Name).ToListAsync();
-        // Administrators can open any department. Everyone else only sees their own.
-        if (!user.IsInRole("ADMIN")) departments = departments.Where(d => d.Code == own).ToList();
-
+        departments = await Reader.DepartmentsAsync(user);
         department = departments.FirstOrDefault(d => d.Code == Code);
         if (department is null)
         {
-            Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(own)}");
+            Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(user.FindFirst("department")!.Value)}");
             return;
         }
         await using (var db = await Factory.CreateDbContextAsync())

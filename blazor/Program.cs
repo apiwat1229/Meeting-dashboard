@@ -30,6 +30,8 @@ builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<Phot
 builder.Services.AddSingleton<PhotoWriter>();
 builder.Services.AddSingleton<CctvWriter>();
 builder.Services.AddSingleton<CsrWriter>();
+builder.Services.AddSingleton<MonthlyReportReader>();
+builder.Services.AddSingleton<MonthlyReportWriter>();
 builder.Services.AddSingleton<ProjectWriter>();
 builder.Services.AddSingleton<SectionWriter>();
 builder.Services.AddSingleton<DayCopier>();

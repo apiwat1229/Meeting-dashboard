@@ -20,6 +20,13 @@ public class DashboardDb(DbContextOptions<DashboardDb> options) : DbContext(opti
     public DbSet<ReportDay> Days => Set<ReportDay>();
     public DbSet<MediaAttachment> Media => Set<MediaAttachment>();
     public DbSet<MeetingCase> Cases => Set<MeetingCase>();
+    public DbSet<CsrMetric> CsrMetrics => Set<CsrMetric>();
+    public DbSet<CsrEvent> CsrEvents => Set<CsrEvent>();
+    public DbSet<CsrFollowUp> CsrFollowUps => Set<CsrFollowUp>();
+    public DbSet<CsrPatrol> CsrPatrols => Set<CsrPatrol>();
+    public DbSet<PatrolFinding> PatrolFindings => Set<PatrolFinding>();
+    public DbSet<AnimalSighting> AnimalSightings => Set<AnimalSighting>();
+    public DbSet<GroundsJob> GroundsJobs => Set<GroundsJob>();
 }
 
 public enum ProjectState { [PgName("ON_TRACK")] OnTrack, [PgName("ATTENTION")] Attention, [PgName("DELAY")] Delay, [PgName("FINISH")] Finish }
@@ -32,6 +39,9 @@ public enum IssueState { [PgName("OPEN")] Open, [PgName("CLOSED")] Closed }
 [Table("departments")]
 public class Department
 {
+    /// <summary>The code of CSR and GA, which has its own daily page and a monthly overview.</summary>
+    public const string Csr = "CSR-GA";
+
     [Column("id")] public int Id { get; set; }
     [Column("code")] public string Code { get; set; } = "";
     [Column("name")] public string Name { get; set; } = "";
@@ -212,6 +222,7 @@ public class MediaAttachment
     [Column("activity_id")] public int? ActivityId { get; set; }
     [Column("issue_id")] public int? IssueId { get; set; }
     [Column("cctv_meeting_case_id")] public string? CaseId { get; set; }
+    [Column("csr_event_id")] public int? EventId { get; set; }
     /// <summary>GENERAL, BEFORE or AFTER.</summary>
     [Column("activity_phase")] public string Phase { get; set; } = "GENERAL";
     [Column("url")] public string Url { get; set; } = "";

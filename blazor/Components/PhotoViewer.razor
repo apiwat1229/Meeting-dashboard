@@ -44,7 +44,7 @@
         @if (problems.Count > 0) { <div class="login-error" role="alert">@foreach (var problem in problems) { <p>@problem</p> }</div> }
         @if (confirming)
         {
-            <p role="alert">Delete this photo from @(Owner.Date is null ? "this case" : "this day’s report")? This cannot be undone.</p>
+            <p role="alert">Delete this photo from @(Owner.CaseId is not null ? "this case" : Owner.EventId is not null ? "this activity" : "this day’s report")? This cannot be undone.</p>
             <button type="button" @onclick="() => confirming = false">Keep photo</button>
             <button type="button" class="danger" disabled="@(status is not null)" @onclick="Delete">Delete photo</button>
         }
