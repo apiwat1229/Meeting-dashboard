@@ -80,7 +80,7 @@ button:disabled { cursor: default; opacity: .45; }
 .projects th, .projects td { text-align: left; vertical-align: top; padding: .65rem 1.25rem; }
 .projects th:nth-child(1) { width: 18%; }
 .projects th:nth-child(2) { width: 23%; }
-.projects th:nth-child(4) { width: 20%; }
+.projects th:nth-child(4) { width: 15.5rem; }
 .projects thead th { padding-block: .35rem; color: var(--muted); font-size: .9rem; font-weight: 600; vertical-align: bottom; }
 .projects tbody tr:not(.subtasks) { border-top: 1px solid var(--line); }
 .name { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
@@ -111,7 +111,7 @@ button:disabled { cursor: default; opacity: .45; }
 .progress i { display: block; height: 100%; border-radius: 3px; background: var(--tone); }
 .progress b { position: absolute; inset-block: -.25rem; width: 3px; translate: -1.5px 0; background: var(--navy); }
 .dates { margin-top: .4rem; font-size: .9rem; color: var(--muted); }
-.dates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; }
+.dates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; }
 .dates strong { color: var(--ink); font-weight: 600; }
 .left { margin-left: auto; font-weight: 600; color: var(--muted); }
 .left.is-soon { color: var(--warn); }
