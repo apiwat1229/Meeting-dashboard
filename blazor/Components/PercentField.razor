@@ -1,0 +1,16 @@
+<div class="percent @Class">
+    <label>Progress (%)<input type="number" min="0" max="@Max" required disabled="@Disabled" @bind:get="Value" @bind:set="Set" /></label>
+    <input type="range" aria-label="Progress" min="0" max="100" disabled="@Disabled" style="--done: @(Value)%" @bind:get="Value" @bind:set="Slide" @bind:event="oninput" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+    /// <summary>99 when 100% needs something else first, such as choosing Finished.</summary>
+    [Parameter] public int Max { get; set; } = 100;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    Task Set(int value) => ValueChanged.InvokeAsync(value);
+    Task Slide(int value) => ValueChanged.InvokeAsync(Math.Min(value, Max));
+}

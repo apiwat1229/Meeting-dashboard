@@ -39,15 +39,15 @@
         @if (IsCsr)
         {
             <CsrBoard Report="report" History="history" Date="date" OnEditActivity="item => (editing, area, shown) = (Form.Activity, item.Area, item.Activity)" OnShow="ShowPhotos"
-                      OnEditProgram="project => (editing, edited) = (Form.Project, project)" OnEditFollowUp="issue => (editing, followUp) = (Form.FollowUp, issue)" />
+                      OnEditProgram="project => (editing, edited) = (Form.Project, project)" OnEditFollowUp="issue => (editing, followUp) = (Form.FollowUp, issue)" OnShowFollowUp="ShowFollowUp" />
         }
         else
         {
             <main class="page">
                 <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
                 <div class="band">
-                    <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" />
-                    <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" />
+                    <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" IssuePhotos="report.IssuePhotos" OnIssuePhotos="ShowFollowUp" />
+                    <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" IssuePhotos="report.IssuePhotos" OnIssuePhotos="ShowFollowUp" />
                     <section class="focus">
                         <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
                         @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
@@ -98,7 +98,7 @@
             case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Photos:
-                <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Photos="ShownPhotos" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Activity="shown" Photos="ShownPhotos" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
                     <ChildContent>
                         @if (IsCsr) { <p class="nothing">@CsrBoard.AreaName(shown.Area), @shown.ActivityDate.ToString("d MMMM yyyy")@(shown.Completed ? ", done" : shown.Progress > 0 ? $", {shown.Progress}%" : "")</p> }
                     </ChildContent>
@@ -108,7 +108,19 @@
                 </PhotoViewer>
                 break;
             case Form.Activity: <ActivityDetailsForm Activity="shown" Area="area" PhotoCount="@(shown is null ? 0 : report.Today.Photos[shown.Id].Count())" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
-            case Form.FollowUp: <FollowUpForm Issue="followUp" Report="report" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.FollowUp: <FollowUpForm Issue="followUp" PhotoCount="@(followUp is null ? 0 : report.IssuePhotos[followUp.Id].Count())" Report="report" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.FollowUpPhotos:
+                <PhotoViewer Title="@followUp!.Title" Owner="PhotoOwner.Of(followUp)" Photos="report.IssuePhotos[followUp.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                    <ChildContent>
+                        <p class="nothing">@(followUp.State == IssueState.Closed ? "Closed" : "Open"), @followUp.Severity.ToString().ToLowerInvariant() severity</p>
+                        @if (followUp.NextStep != "") { <p>Next step: @followUp.NextStep</p> }
+                    </ChildContent>
+                    <Below>
+                        @if (followUp.Detail != "") { <p class="case-detail">@followUp.Detail</p> }
+                        @if (followUp.Prevention != "") { <p class="case-detail">Prevention: @followUp.Prevention</p> }
+                    </Below>
+                </PhotoViewer>
+                break;
             case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
@@ -116,7 +128,7 @@
             case Form.Case: <CaseForm Case="meetingCase" PhotoCount="@(meetingCase is null ? 0 : report.CasePhotos[meetingCase.Id].Count())" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
             case Form.CasePhotos:
                 <PhotoViewer Title="@meetingCase!.Title" Owner="PhotoOwner.Of(meetingCase)" Photos="report.CasePhotos[meetingCase.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
-                    @if (meetingCase.MeetingDate is { } met) { <p class="nothing">Meeting on @met.ToString("d MMMM yyyy")</p> }
+                    <p class="nothing">@CaseStatus.Of(meetingCase).Name@(meetingCase.MeetingDate is { } met ? $", meeting on {met:d MMMM yyyy}" : "")</p>
                     @if (meetingCase.Detail != "") { <p class="case-detail">@meetingCase.Detail</p> }
                 </PhotoViewer>
                 break;
@@ -148,7 +160,7 @@
     string? message;
     int messageId;
 
-    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos, Activity, FollowUp }
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos, Activity, FollowUp, FollowUpPhotos }
 
     bool IsCsr => department?.Code == Department.Csr;
     // The photo history also opens activities from earlier reports.
@@ -203,6 +215,7 @@
     }
 
     void ShowPhotos(Activity activity) => (editing, shown) = (Form.Photos, activity);
+    void ShowFollowUp(Issue issue) => (editing, followUp) = (Form.FollowUpPhotos, issue);
 
     async Task FormClosed(string? result)
     {

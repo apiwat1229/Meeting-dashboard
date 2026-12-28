@@ -50,12 +50,24 @@
         }
         else
         {
+            @if (Activity is not null)
+            {
+                <div class="phase">
+                    <Segments Label="Add photos as" Options="Phases" Value="phase" ValueChanged="(string? value) => Choose(value)" Disabled="@(status is not null)" />
+                    @if (phase is not null)
+                    {
+                        <label>Reason for the @phase.ToLowerInvariant() photos<input @key="phase" maxlength="@PhotoPhase.MaxReason" placeholder="Needed before you can add photos" disabled="@(status is not null)" value="@Reason" @oninput="e => reasons[phase] = (string?)e.Value ?? string.Empty" /></label>
+                        @if (HasPhase && Reason.Trim() != "" && Reason.Trim() != saved[phase]) { <button type="button" disabled="@(status is not null)" @onclick="SaveReason">Save reason</button> }
+                    }
+                </div>
+            }
             @if (Current is not null) { <button type="button" class="quiet danger-text" disabled="@(status is not null)" @onclick="() => { confirming = true; problems.Clear(); }">Delete photo</button> }
             <span role="status">@(status ?? "JPG, PNG, WebP or GIF, up to 5 MB each")</span>
             <button type="button" @onclick="CloseDialog">Close</button>
-            <label class="primary @(status is null ? null : "is-busy")">Add photos<InputFile multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled="@(status is not null)" OnChange="Add" /></label>
+            <label class="primary @(CanAdd ? null : "is-busy")">Add @(phase is null ? "" : phase.ToLowerInvariant() + " ")photos<InputFile multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled="@(!CanAdd)" OnChange="Add" /></label>
         }
     </footer>
+    <button type="button" class="icon close" title="Close" aria-label="Close" @onclick="CloseDialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg></button>
 </dialog>
 
 @code {
@@ -65,6 +77,8 @@
     [Parameter, EditorRequired] public PhotoOwner Owner { get; set; } = null!;
     [Parameter, EditorRequired] public List<Photo> Photos { get; set; } = [];
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    /// <summary>Set for an activity, whose photos can also be from before or after the work.</summary>
+    [Parameter] public Activity? Activity { get; set; }
     /// <summary>Text to show above the photos.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
     /// <summary>Text to show under the photos.</summary>
@@ -79,6 +93,44 @@
     bool confirming;
     string? status;
     readonly List<string> problems = [];
+
+    static readonly (string?, string, string?)[] Phases = [(null, "Activity", null), (PhotoPhase.Before, "Before", null), (PhotoPhase.After, "After", null)];
+    /// <summary>What new photos are added as. Null for normal activity photos.</summary>
+    string? phase;
+    Dictionary<string, string> reasons = [], saved = [];
+    string Reason => reasons[phase!];
+    bool HasPhase => Photos.Any(p => p.Phase == phase);
+    bool CanAdd => status is null && (phase is null || Reason.Trim() != "");
+
+    // Read once, so a refresh of the page behind does not replace what the person is typing.
+    protected override void OnInitialized()
+    {
+        if (Activity is null) return;
+        saved = new() { [PhotoPhase.Before] = Activity.BeforeReason.Trim(), [PhotoPhase.After] = Activity.AfterReason.Trim() };
+        reasons = new(saved);
+    }
+
+    void Choose(string? value)
+    {
+        phase = value;
+        problems.Clear();
+        // Shows what is already there to add to.
+        if (Photos.FindIndex(p => p.Phase == value) is >= 0 and var first) index = first;
+    }
+
+    void Saved(PhotoPhase change) => saved[change.Name] = reasons[change.Name] = change.Reason.Trim();
+
+    async Task SaveReason()
+    {
+        if (status is not null || phase is null) return;
+        status = "Saving reason…";
+        problems.Clear();
+        var change = new PhotoPhase(phase, Reason);
+        if (await Writer.SaveReasonAsync((await Authentication).User, DepartmentId, Owner, change) is { } problem) problems.Add(problem);
+        else Saved(change);
+        await OnChanged.InvokeAsync();
+        status = null;
+    }
 
     // The list can get shorter while this is open.
     Photo? Current => Photos.Count == 0 ? null : Photos[Math.Min(index, Photos.Count - 1)];
@@ -98,8 +150,9 @@
 
     async Task Add(InputFileChangeEventArgs change)
     {
-        if (status is not null) return;
+        if (!CanAdd) return;
         problems.Clear();
+        var chosen = phase is null ? null : new PhotoPhase(phase, Reason);
         if (change.FileCount > MaxFiles) { problems.Add($"Choose up to {MaxFiles} photos at a time."); return; }
         var user = (await Authentication).User;
         var known = Photos.Select(p => p.Id).ToHashSet();
@@ -107,7 +160,8 @@
         {
             status = change.FileCount == 1 ? "Adding photo…" : $"Adding photo {number} of {change.FileCount}…";
             StateHasChanged();
-            if (await AddOne(user, file) is { } problem) problems.Add($"{file.Name}: {problem}");
+            if (await AddOne(user, file, chosen) is { } problem) problems.Add($"{file.Name}: {problem}");
+            else if (chosen is not null) Saved(chosen);
         }
         await OnChanged.InvokeAsync();
         // Shows the first new photo.
@@ -115,14 +169,14 @@
         status = null;
     }
 
-    async Task<string?> AddOne(System.Security.Claims.ClaimsPrincipal user, IBrowserFile file)
+    async Task<string?> AddOne(System.Security.Claims.ClaimsPrincipal user, IBrowserFile file, PhotoPhase? chosen)
     {
         if (file.Size > PhotoWriter.MaxBytes) return "This photo is larger than 5 MB.";
         try
         {
             using var bytes = new MemoryStream();
             await using (var stream = file.OpenReadStream(PhotoWriter.MaxBytes)) await stream.CopyToAsync(bytes);
-            return await Writer.AddAsync(user, DepartmentId, Owner, bytes.ToArray());
+            return await Writer.AddAsync(user, DepartmentId, Owner, bytes.ToArray(), chosen);
         }
         catch (Exception error)
         {

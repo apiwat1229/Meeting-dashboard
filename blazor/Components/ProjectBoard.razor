@@ -40,7 +40,7 @@
                             <td class="plan">
                                 <p>
                                     <strong>@project.Progress%</strong>
-                                    <span class="state" title="@(project.EarlierFinishes.Count > 0 ? $"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}" : null)">@StateText(project)</span>
+                                    <span class="state" title="@(project.EarlierFinishes.Count > 0 ? $"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(d => DateText.Day(Date, d)))}" : null)">@StateText(project)</span>
                                 </p>
                                 <div class="progress" aria-hidden="true" title="@(TimeUsed(project) is { } percent ? $"{project.Progress}% of the work done, {percent:0}% of the time used" : null)">
                                     <i style="width:@Percent(project.Progress)"></i>
@@ -49,10 +49,10 @@
                                 @if (TimeUsed(project) is { } time) { <p class="sr-only">@time.ToString("0")% of the time used</p> }
                                 <ul class="dates">
                                     <li>
-                                        <strong>@Range(project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
-                                        @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }
+                                        <strong>@DateText.Range(Date, project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
+                                        @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @DateText.Tone(Date, due)">@DateText.Left(Date, due)</span> }
                                     </li>
-                                    @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@Range(project.Row.StartDate, project.Row.EndDate)</strong></li> }
+                                    @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@DateText.Range(Date, project.Row.StartDate, project.Row.EndDate)</strong></li> }
                                 </ul>
                             </td>
                         </tr>
@@ -97,11 +97,6 @@
         : null;
 
     static string Percent(double value) => FormattableString.Invariant($"{value:0.##}%");
-    string Range(DateOnly? start, DateOnly? end) => (start, end) switch
-    {
-        ({ } from, { } to) => $"{Day(from)} to {Day(to)}", ({ } from, null) => $"From {Day(from)}", (null, { } to) => $"Due {Day(to)}", _ => "No dates",
-    };
-    string Day(DateOnly day) => day.ToString(day.Year == Date.Year ? "d MMM" : "d MMM yyyy");
     void Toggle(int id) { if (!opened.Remove(id)) opened.Add(id); }
 
     string Summary
@@ -115,11 +110,6 @@
         }
     }
 
-    string Left(DateOnly due) => (due.DayNumber - Date.DayNumber) switch
-    {
-        0 => "Due today", 1 => "1 day left", -1 => "1 day overdue", > 0 and var days => $"{days} days left", var days => $"{-days} days overdue",
-    };
-    string LeftTone(DateOnly due) => (due.DayNumber - Date.DayNumber) switch { < 0 => "is-late", <= 7 => "is-soon", _ => "" };
     static string StateName(ScheduleState state) => state switch
     {
         ScheduleState.OnSchedule => "On schedule", ScheduleState.Attention => "Needs attention", _ => state.ToString(),
@@ -150,7 +140,7 @@
         </ul>;
     }
 
-    RenderFragment TaskDates(ProjectTask task) => @<text>@if (HasDates(task)) { <small class="when">@Range(task.StartDate, task.EndDate)@if (task.Status != TaskState.Done && task.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }</small> }</text>;
+    RenderFragment TaskDates(ProjectTask task) => @<text>@if (HasDates(task)) { <small class="when">@DateText.Range(Date, task.StartDate, task.EndDate)@if (task.Status != TaskState.Done && task.EndDate is { } due) { <span class="left @DateText.Tone(Date, due)">@DateText.Left(Date, due)</span> }</small> }</text>;
 
     static bool HasDates(ProjectTask task) => (task.StartDate ?? task.EndDate) is not null;
     static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);

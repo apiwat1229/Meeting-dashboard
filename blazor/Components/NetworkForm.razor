@@ -7,7 +7,7 @@
         {
             <div class="service-row" @key="service">
                 <strong>@service.Label</strong>
-                <select aria-label="Status of @service.Label" @bind="service.Status"><option value="UNKNOWN">Not set</option><option value="NORMAL">Normal</option><option value="ABNORMAL">Abnormal</option></select>
+                <Segments Label="@($"Status of {service.Label}")" HideLabel Options="Statuses" @bind-Value="service.Status" />
                 @if (service.Status == "ABNORMAL")
                 {
                     <label>Reason<input required maxlength="240" @bind="service.Reason" /></label>
@@ -19,6 +19,8 @@
 </EditorDialog>
 
 @code {
+    static readonly (string, string, string?)[] Statuses = [("NORMAL", "Normal", "good"), ("ABNORMAL", "Abnormal", "bad"), ("UNKNOWN", "Not set", null)];
+
     [Parameter, EditorRequired] public List<ServiceStatus> Services { get; set; } = [];
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
     [Parameter, EditorRequired] public DateOnly Date { get; set; }

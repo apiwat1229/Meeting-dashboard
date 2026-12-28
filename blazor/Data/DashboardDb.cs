@@ -129,7 +129,10 @@ public class Activity
     [Column("supplier_required")] public bool SupplierRequired { get; set; }
     [Column("supplier_name")] public string? SupplierName { get; set; }
     [Column("supplier_phone")] public string? SupplierPhone { get; set; }
+    /// <summary>The Next.js app shows before and after photos only when these are on, and then needs a reason.</summary>
+    [Column("before_enabled")] public bool BeforeEnabled { get; set; }
     [Column("before_reason")] public string BeforeReason { get; set; } = "";
+    [Column("after_enabled")] public bool AfterEnabled { get; set; }
     [Column("after_reason")] public string AfterReason { get; set; } = "";
     [Column("sort_order")] public int SortOrder { get; set; }
 }
@@ -200,6 +203,8 @@ public class MeetingCase
     [Column("title")] public string Title { get; set; } = "";
     [Column("detail")] public string Detail { get; set; } = "";
     [Column("meeting_date")] public DateOnly? MeetingDate { get; set; }
+    /// <summary>READY, IN_PROGRESS or FOLLOW_UP.</summary>
+    [Column("status")] public string Status { get; set; } = "IN_PROGRESS";
     [Column("sort_order")] public int SortOrder { get; set; }
     [Column("updated_at")] public DateTime UpdatedAt { get; set; }
 }
