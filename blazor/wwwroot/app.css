@@ -81,7 +81,9 @@ button:disabled { cursor: default; opacity: .45; }
 .work li { position: relative; padding-left: 1rem; }
 .work li::before { content: ""; position: absolute; left: 0; top: .62em; width: .36em; height: .36em; border-radius: 50%; background: var(--blue); }
 .work .is-done::before { width: .32em; height: .62em; top: .36em; left: .12em; border-radius: 0; background: none; border: solid var(--good); border-width: 0 .15em .15em 0; rotate: 42deg; }
-.was { color: var(--muted); }
+.work .when { display: flex; flex-wrap: wrap; gap: 0 .8rem; font-size: .9rem; color: var(--muted); }
+.work .when .left { margin: 0; font-weight: 600; }
+.was, .unnamed { color: var(--muted); }
 
 .plan { --tone: #18a96b; }
 .is-rescheduled .plan { --tone: #7b5bd6; }
@@ -98,8 +100,6 @@ button:disabled { cursor: default; opacity: .45; }
 .dates li { display: flex; gap: .8rem; }
 .dates li > :last-child { margin-left: auto; white-space: nowrap; }
 .dates strong, .dates li:first-child > span { color: var(--ink); font-weight: 600; }
-.dates .task { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dates .is-late > :last-child { color: var(--bad); }
 .left { margin-left: auto; font-weight: 600; color: var(--muted); }
 .left.is-soon { color: var(--warn); }
 .left.is-late { color: var(--bad); }

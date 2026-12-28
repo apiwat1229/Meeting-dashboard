@@ -18,7 +18,7 @@
                         <th scope="col">@(char.ToUpperInvariant(Kind[0]) + Kind[1..])</th>
                         <th scope="col">Yesterday</th>
                         <th scope="col">Today</th>
-                        <th scope="col">Progress and dates</th>
+                        <th scope="col">Overall progress</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -35,8 +35,8 @@
                                 </div>
                                 @if (project.Row.Priority is { } priority) { <em>@(priority[0] + priority[1..].ToLowerInvariant()) priority</em> }
                             </th>
-                            <td class="was">@Work(project, project.Row.Yesterday)</td>
-                            <td>@Work(project, project.Row.Today)</td>
+                            <td class="was">@Work(project, project.Row.Yesterday, false)</td>
+                            <td>@Work(project, project.Row.Today, true)</td>
                             <td class="plan">
                                 <p>
                                     <strong>@project.Progress%</strong>
@@ -55,13 +55,6 @@
                                         <strong>@Range(project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
                                     </li>
                                     @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@Range(project.Row.StartDate, project.Row.EndDate)</strong></li> }
-                                    @if (project.State != ScheduleState.Complete)
-                                    {
-                                        @foreach (var task in project.Tasks.Where(t => t.Status == TaskState.InProgress))
-                                        {
-                                            <li class="@(task.EndDate < Date ? "is-late" : null)"><span class="task" title="@task.Title">@task.Title</span><span>@Range(task.StartDate, task.EndDate)@(task.EndDate < Date ? ", overdue" : "")</span></li>
-                                        }
-                                    }
                                 </ul>
                             </td>
                         </tr>
@@ -135,11 +128,25 @@
     };
     static string TaskName(TaskState state) => state switch { TaskState.Done => "Done", TaskState.InProgress => "In progress", _ => "To do" };
 
-    static RenderFragment Work(ProjectView project, string text) => @<ul class="work">
-        @foreach (var line in DailyReportReader.Lines(text))
-        {
-            var done = project.Tasks.Any(t => t.Title == line && t.Status == TaskState.Done);
-            <li class="@(done ? "is-done" : null)">@line@if (done) { <span class="sr-only"> (done)</span> }</li>
-        }
-    </ul>;
+    /// <summary>The day's lines. With dates, a line that names a subtask shows its dates, and dated subtasks in progress that no line names follow.</summary>
+    RenderFragment Work(ProjectView project, string text, bool dates)
+    {
+        var lines = DailyReportReader.Lines(text).Select(line => (Text: line, Task: project.Tasks.FirstOrDefault(t => SameName(t.Title, line)))).ToList();
+        var unnamed = dates && project.State != ScheduleState.Complete
+            ? project.Tasks.Where(t => t.Status == TaskState.InProgress && HasDates(t) && !lines.Any(l => SameName(l.Text, t.Title))).ToList()
+            : [];
+        return @<ul class="work">
+            @foreach (var (line, task) in lines)
+            {
+                var done = task?.Status == TaskState.Done;
+                <li class="@(done ? "is-done" : null)">@line@if (done) { <span class="sr-only"> (done)</span> }@if (dates && task is not null) { @TaskDates(task) }</li>
+            }
+            @foreach (var task in unnamed) { <li class="unnamed" title="In progress, but not in today’s text">@task.Title@TaskDates(task)</li> }
+        </ul>;
+    }
+
+    RenderFragment TaskDates(ProjectTask task) => @<text>@if (HasDates(task)) { <small class="when">@Range(task.StartDate, task.EndDate)@if (task.Status != TaskState.Done && task.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }</small> }</text>;
+
+    static bool HasDates(ProjectTask task) => (task.StartDate ?? task.EndDate) is not null;
+    static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 }
