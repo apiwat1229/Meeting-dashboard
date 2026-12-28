@@ -41,18 +41,28 @@ public class AnnouncementDraft
 }
 
 /// <summary>Saves sections 2 to 7 with the same rules and limits as board-actions.ts, actions.ts and announcement-actions.ts in src/app.</summary>
-public class SectionWriter(IDbContextFactory<DashboardDb> factory, ILogger<SectionWriter> logger) : ReportWriter(factory, logger)
+public class SectionWriter(IDbContextFactory<DashboardDb> factory, PhotoStore photos, ILogger<SectionWriter> logger) : ReportWriter(factory, logger)
 {
     /// <summary>Saves one activity list. New rows without text are ignored. Only the removed activities are deleted, so one that someone else added meanwhile stays.</summary>
-    public Task<string?> SaveActivitiesAsync(ClaimsPrincipal user, int departmentId, DateOnly date, Section section, List<ActivityDraft> drafts, HashSet<int> removed) => RunAsync(user, departmentId, date, async db =>
+    public async Task<string?> SaveActivitiesAsync(ClaimsPrincipal user, int departmentId, DateOnly date, Section section, List<ActivityDraft> drafts, HashSet<int> removed)
+    {
+        List<string> files = [];
+        var problem = await RunAsync(user, departmentId, date, db => SaveActivitiesAsync(db, departmentId, date, section, drafts, removed, files));
+        if (problem is null) await photos.DeleteUnusedAsync(files);
+        return problem;
+    }
+
+    static async Task<string?> SaveActivitiesAsync(DashboardDb db, int departmentId, DateOnly date, Section section, List<ActivityDraft> drafts, HashSet<int> removed, List<string> files)
     {
         var items = drafts.Where(d => d.Id is not null || d.Content.Trim() != "").ToList();
         if (items.Count > 100) return "A list can have up to 100 activities.";
         if (items.Any(d => d.Content.Trim().Length is < 2 or > 220)) return "Enter 2 to 220 characters for every activity, or remove the empty ones.";
 
         var saved = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).ToDictionaryAsync(a => a.Id);
-        // The database removes the photo records too. The files stay in the upload folder, which this app does not manage yet.
-        db.Activities.RemoveRange(removed.Where(saved.ContainsKey).Select(id => saved[id]));
+        // The database removes the photo records too.
+        var deleted = removed.Where(saved.ContainsKey).ToList();
+        files.AddRange(await db.Media.Where(m => deleted.Contains(m.ActivityId!.Value)).Select(m => m.Url).ToListAsync());
+        db.Activities.RemoveRange(deleted.Select(id => saved[id]));
         var order = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         foreach (var (item, index) in items.Select((item, index) => (item, index)))
         {
@@ -71,7 +81,7 @@ public class SectionWriter(IDbContextFactory<DashboardDb> factory, ILogger<Secti
         }
         await db.SaveChangesAsync();
         return null;
-    });
+    }
 
     public Task<string?> SaveFocusAsync(ClaimsPrincipal user, int departmentId, DateOnly date, HashSet<int> projectIds, HashSet<int> taskIds, string text) => RunAsync(user, departmentId, date, async db =>
     {

@@ -42,8 +42,8 @@
         <main class="page">
             <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
             <div class="band">
-                <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" />
-                <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" />
+                <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" />
+                <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" />
                 <section class="focus">
                     <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
                     @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
@@ -84,6 +84,7 @@
             case Form.Project: <ProjectForm Project="edited" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Photos: <PhotoViewer Activity="shown!" Photos="report.Today.Photos[shown!.Id].ToList()" DepartmentId="department.Id" Date="date" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)" /> break;
             case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
@@ -106,11 +107,12 @@
     DailyReport? report;
     ProjectView? edited;
     Announcement? announcement;
+    Activity? shown;
     Form editing;
     string? message;
     int messageId;
 
-    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement }
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos }
 
     // A screen that stays open moves on to the new day by itself, but never while someone is filling in a form.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -155,14 +157,18 @@
             last = await db.Days.AnyAsync(d => d.DepartmentId == department.Id && d.ReportDate == today.AddDays(1)) ? today.AddDays(1) : today;
         date = DateOnly.TryParseExact(DateText, "yyyy-MM-dd", out var asked) && asked <= last ? asked : today;
         await Copier.EnsureAsync(department.Id, date);
-        report = await Reader.ReadAsync(department.Id, date);
+        await ReadAsync();
     }
+
+    async Task ReadAsync() => report = await Reader.ReadAsync(department!.Id, date);
+
+    void ShowPhotos(Activity activity) => (editing, shown) = (Form.Photos, activity);
 
     async Task FormClosed(string? result)
     {
         editing = Form.None;
         // Also after Cancel: the form may have reported that someone else changed the data.
-        report = await Reader.ReadAsync(department!.Id, date);
+        await ReadAsync();
         if (result is not null) (message, messageId) = (result, messageId + 1);
     }
 

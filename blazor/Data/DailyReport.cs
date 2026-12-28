@@ -7,7 +7,8 @@ namespace MeetingDashboard.Data;
 public enum ScheduleState { OnSchedule, Rescheduled, Attention, Delayed, Complete }
 
 public record ProjectView(Project Row, ScheduleState State, int Progress, List<DateOnly> EarlierFinishes, List<ProjectTask> Tasks);
-public record ActivityList(List<Activity> Items, List<Issue> Issues, HashSet<int> WithPhotos);
+public record Photo(int Id, string Url, string Phase);
+public record ActivityList(List<Activity> Items, List<Issue> Issues, ILookup<int, Photo> Photos);
 public record FocusView(string Name, List<string> Tasks);
 public record DailyReport(
     List<ProjectView> Projects, ActivityList Yesterday, ActivityList Today, List<FocusView> Focus, List<string> FocusNotes,
@@ -37,7 +38,8 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             orderby change.ReportDate, change.ChangedAt, change.Id
             select new { project.SeriesId, change.Field, change.OldValue, change.NewValue }).ToListAsync();
         var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
-        var withPhotos = (await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).Select(m => m.ActivityId!.Value).ToListAsync()).ToHashSet();
+        var media = await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).OrderBy(m => m.Id).ToListAsync();
+        var photos = media.OrderBy(m => m.Phase switch { "BEFORE" => 0, "AFTER" => 1, _ => 2 }).ToLookup(m => m.ActivityId!.Value, m => new Photo(m.Id, m.Url, m.Phase));
         var issues = await db.Issues.Where(i => i.DepartmentId == departmentId && i.ReportDate == date).OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync();
         var services = await db.Services.Where(s => s.DepartmentId == departmentId && s.ReportDate == date && ServiceKeys.Contains(s.Key)).ToListAsync();
         var settingsId = $"{departmentId}:{date:yyyy-MM-dd}";
@@ -75,7 +77,7 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
         var focus = projectViews.Where(p => focusProjects.Contains(p.Row.Id))
             .Select(p => new FocusView(p.Row.Name, p.Tasks.Where(t => focusTasks.Contains(t.Id)).Select(t => t.Title).ToList())).ToList();
 
-        return new DailyReport(projectViews, new(yesterday, Related(Section.Yesterday), withPhotos), new(today, Related(Section.Today), withPhotos), focus, Lines(settings?.FocusNotes),
+        return new DailyReport(projectViews, new(yesterday, Related(Section.Yesterday), photos), new(today, Related(Section.Today), photos), focus, Lines(settings?.FocusNotes),
             services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements,
             await db.Days.AnyAsync(d => d.DepartmentId == departmentId && d.ReportDate == date));
     }

@@ -109,6 +109,8 @@ public class Activity
     [Column("completed")] public bool Completed { get; set; }
     [Column("progress")] public int Progress { get; set; }
     [Column("activity_date")] public DateOnly ActivityDate { get; set; }
+    [Column("before_reason")] public string BeforeReason { get; set; } = "";
+    [Column("after_reason")] public string AfterReason { get; set; } = "";
     [Column("sort_order")] public int SortOrder { get; set; }
 }
 
@@ -178,4 +180,7 @@ public class MediaAttachment
 {
     [Column("id")] public int Id { get; set; }
     [Column("activity_id")] public int? ActivityId { get; set; }
+    /// <summary>GENERAL, BEFORE or AFTER.</summary>
+    [Column("activity_phase")] public string Phase { get; set; } = "GENERAL";
+    [Column("url")] public string Url { get; set; } = "";
 }
