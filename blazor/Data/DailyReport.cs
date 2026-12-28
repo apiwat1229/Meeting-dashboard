@@ -7,12 +7,13 @@ namespace MeetingDashboard.Data;
 public enum ScheduleState { OnSchedule, Rescheduled, Attention, Delayed, Complete }
 
 public record ProjectView(Project Row, ScheduleState State, int Progress, List<DateOnly> EarlierFinishes, List<ProjectTask> Tasks);
-public record Photo(int Id, string Url, string Phase);
+/// <summary>The caption is only for before and after photos.</summary>
+public record Photo(int Id, string Url, string? Caption);
 public record ActivityList(List<Activity> Items, List<Issue> Issues, ILookup<int, Photo> Photos);
 public record FocusView(string Name, List<string> Tasks);
 public record DailyReport(
     List<ProjectView> Projects, ActivityList Yesterday, ActivityList Today, List<FocusView> Focus, List<string> FocusNotes,
-    List<ServiceStatus> Services, ReportSettings? Settings, List<Announcement> Announcements, bool Exists);
+    List<ServiceStatus> Services, ReportSettings? Settings, List<Announcement> Announcements, List<MeetingCase> Cases, ILookup<string, Photo> CasePhotos, bool Exists);
 
 /// <summary>Reads one department's report for one day, with the same rules as src/lib/data.ts.</summary>
 public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
@@ -39,12 +40,16 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             select new { project.SeriesId, change.Field, change.OldValue, change.NewValue }).ToListAsync();
         var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
         var media = await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).OrderBy(m => m.Id).ToListAsync();
-        var photos = media.OrderBy(m => m.Phase switch { "BEFORE" => 0, "AFTER" => 1, _ => 2 }).ToLookup(m => m.ActivityId!.Value, m => new Photo(m.Id, m.Url, m.Phase));
+        var photos = media.OrderBy(m => m.Phase switch { "BEFORE" => 0, "AFTER" => 1, _ => 2 }).ToLookup(m => m.ActivityId!.Value, m => new Photo(m.Id, m.Url, Caption(m, activities.First(a => a.Id == m.ActivityId))));
         var issues = await db.Issues.Where(i => i.DepartmentId == departmentId && i.ReportDate == date).OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync();
         var services = await db.Services.Where(s => s.DepartmentId == departmentId && s.ReportDate == date && ServiceKeys.Contains(s.Key)).ToListAsync();
         var settingsId = $"{departmentId}:{date:yyyy-MM-dd}";
         var settings = await db.Settings.SingleOrDefaultAsync(s => s.Id == settingsId);
         var announcements = await db.Announcements.Where(a => a.DepartmentId == departmentId).OrderBy(a => a.Id).ToListAsync();
+
+        // Like announcements, cases belong to the department and show on every day.
+        var cases = await db.Cases.Where(c => c.DepartmentId == departmentId).OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
+        var casePhotos = (await db.Media.Where(m => db.Cases.Any(c => c.Id == m.CaseId && c.DepartmentId == departmentId)).OrderBy(m => m.Id).ToListAsync()).ToLookup(m => m.CaseId!, m => new Photo(m.Id, m.Url, null));
 
         var projectViews = projects.Select(project =>
         {
@@ -78,8 +83,14 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             .Select(p => new FocusView(p.Row.Name, p.Tasks.Where(t => focusTasks.Contains(t.Id)).Select(t => t.Title).ToList())).ToList();
 
         return new DailyReport(projectViews, new(yesterday, Related(Section.Yesterday), photos), new(today, Related(Section.Today), photos), focus, Lines(settings?.FocusNotes),
-            services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements,
+            services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements, cases, casePhotos,
             await db.Days.AnyAsync(d => d.DepartmentId == departmentId && d.ReportDate == date));
+    }
+
+    static string? Caption(MediaAttachment photo, Activity activity)
+    {
+        var (label, reason) = photo.Phase switch { "BEFORE" => ("Before", activity.BeforeReason), "AFTER" => ("After", activity.AfterReason), _ => (null, "") };
+        return label is null || reason.Trim() == "" ? label : $"{label}: {reason}";
     }
 
     public static List<string> Lines(string? text) => (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();

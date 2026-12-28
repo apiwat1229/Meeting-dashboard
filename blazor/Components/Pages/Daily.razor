@@ -60,7 +60,15 @@
                 </section>
             </div>
             <div class="band">
-                <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras" />
+                <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras">
+                    <Meetings>
+                        @if (report.Exists)
+                        {
+                            <CctvMeetings Settings="report.Settings" Cases="report.Cases" Photos="report.CasePhotos" OnEditMeetings="() => editing = Form.Meetings"
+                                          OnEditCase="item => (editing, meetingCase) = (Form.Case, item)" OnShowCase="item => (editing, meetingCase) = (Form.CasePhotos, item)" />
+                        }
+                    </Meetings>
+                </SystemColumns>
                 <section>
                     <div class="system-head"><h2><span>7.</span> Other</h2><button type="button" class="add" @onclick="() => (editing, announcement) = (Form.Announcement, null)">Add announcement</button></div>
                     @if (report.Announcements.Count == 0)
@@ -84,10 +92,18 @@
             case Form.Project: <ProjectForm Project="edited" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
-            case Form.Photos: <PhotoViewer Activity="shown!" Photos="report.Today.Photos[shown!.Id].ToList()" DepartmentId="department.Id" Date="date" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)" /> break;
+            case Form.Photos: <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Photos="report.Today.Photos[shown.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)" /> break;
             case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Meetings: <MeetingsForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Case: <CaseForm Case="meetingCase" PhotoCount="@(meetingCase is null ? 0 : report.CasePhotos[meetingCase.Id].Count())" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
+            case Form.CasePhotos:
+                <PhotoViewer Title="@meetingCase!.Title" Owner="PhotoOwner.Of(meetingCase)" Photos="report.CasePhotos[meetingCase.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                    @if (meetingCase.MeetingDate is { } met) { <p class="nothing">Meeting on @met.ToString("d MMMM yyyy")</p> }
+                    @if (meetingCase.Detail != "") { <p class="case-detail">@meetingCase.Detail</p> }
+                </PhotoViewer>
+                break;
             case Form.Announcement: <AnnouncementForm Announcement="announcement" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
         }
     }
@@ -108,11 +124,12 @@
     ProjectView? edited;
     Announcement? announcement;
     Activity? shown;
+    MeetingCase? meetingCase;
     Form editing;
     string? message;
     int messageId;
 
-    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos }
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos }
 
     // A screen that stays open moves on to the new day by itself, but never while someone is filling in a form.
     protected override async Task OnAfterRenderAsync(bool firstRender)

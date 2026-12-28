@@ -19,6 +19,7 @@ public class DashboardDb(DbContextOptions<DashboardDb> options) : DbContext(opti
     public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<ReportDay> Days => Set<ReportDay>();
     public DbSet<MediaAttachment> Media => Set<MediaAttachment>();
+    public DbSet<MeetingCase> Cases => Set<MeetingCase>();
 }
 
 public enum ProjectState { [PgName("ON_TRACK")] OnTrack, [PgName("ATTENTION")] Attention, [PgName("DELAY")] Delay, [PgName("FINISH")] Finish }
@@ -155,6 +156,9 @@ public class ReportSettings
     [Column("camera_waiting_repair_count")] public int CamerasWaiting { get; set; }
     [Column("camera_repairing_count")] public int CamerasRepairing { get; set; }
     [Column("camera_installing_count")] public int CamerasInstalling { get; set; }
+    [Column("cctv_meetings", TypeName = "jsonb")] public string Meetings { get; set; } = "[]";
+    [Column("cctv_meeting_visible")] public bool MeetingsVisible { get; set; }
+    [Column("cctv_meeting_cases_visible")] public bool CasesVisible { get; set; }
 }
 
 [Table("dashboard_report_days"), PrimaryKey(nameof(DepartmentId), nameof(ReportDate))]
@@ -162,6 +166,18 @@ public class ReportDay
 {
     [Column("department_id")] public int DepartmentId { get; set; }
     [Column("report_date")] public DateOnly ReportDate { get; set; }
+}
+
+[Table("cctv_meeting_cases")]
+public class MeetingCase
+{
+    [Column("id")] public string Id { get; set; } = "";
+    [Column("department_id")] public int DepartmentId { get; set; }
+    [Column("title")] public string Title { get; set; } = "";
+    [Column("detail")] public string Detail { get; set; } = "";
+    [Column("meeting_date")] public DateOnly? MeetingDate { get; set; }
+    [Column("sort_order")] public int SortOrder { get; set; }
+    [Column("updated_at")] public DateTime UpdatedAt { get; set; }
 }
 
 [Table("dashboard_announcements")]
@@ -180,6 +196,7 @@ public class MediaAttachment
 {
     [Column("id")] public int Id { get; set; }
     [Column("activity_id")] public int? ActivityId { get; set; }
+    [Column("cctv_meeting_case_id")] public string? CaseId { get; set; }
     /// <summary>GENERAL, BEFORE or AFTER.</summary>
     [Column("activity_phase")] public string Phase { get; set; } = "GENERAL";
     [Column("url")] public string Url { get; set; } = "";

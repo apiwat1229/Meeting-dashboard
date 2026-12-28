@@ -27,6 +27,7 @@ builder.Services.AddDbContextFactory<DashboardDb>(options => options.UseNpgsql(b
 builder.Services.AddSingleton<DailyReportReader>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<PhotoStore>(services, Path.GetFullPath(uploads, builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<PhotoWriter>();
+builder.Services.AddSingleton<CctvWriter>();
 builder.Services.AddSingleton<ProjectWriter>();
 builder.Services.AddSingleton<SectionWriter>();
 builder.Services.AddSingleton<DayCopier>();

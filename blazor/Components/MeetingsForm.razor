@@ -1,0 +1,39 @@
+@inject CctvWriter Writer
+
+<EditorDialog Title="Edit CCTV meetings" Date="Date" SaveLabel="Save meetings" SavedMessage="Meetings saved" Narrow
+              Save="user => Writer.SaveMeetingsAsync(user, DepartmentId, Date, drafts, showMeetings, showCases)" OnClosed="OnClosed">
+    <div class="wide">
+        @if (drafts.Count == 0) { <p class="nothing">No meetings.</p> }
+        @foreach (var meeting in drafts)
+        {
+            <div class="meeting-row" @key="meeting">
+                <label>Date<input type="date" required @bind="meeting.Date" /></label>
+                <label>Start<input type="time" required @bind="meeting.Start" /></label>
+                <label>End<input type="time" required @bind="meeting.End" /></label>
+                <button type="button" class="icon" title="Remove meeting" aria-label="Remove meeting" @onclick="() => drafts.Remove(meeting)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.500h6l.5-8.500M7 7v3.500M9 7v3.500" /></svg></button>
+                <label class="members">Members<textarea rows="1" maxlength="1000" @bind="meeting.Members"></textarea></label>
+            </div>
+        }
+        <button type="button" class="quiet" @onclick="() => drafts.Add(new())">Add meeting</button>
+    </div>
+    <div class="wide">
+        <label class="check"><input type="checkbox" @bind="showMeetings" />Show meetings on the dashboard</label>
+        <label class="check"><input type="checkbox" @bind="showCases" />Show cases on the dashboard</label>
+    </div>
+</EditorDialog>
+
+@code {
+    [Parameter] public ReportSettings? Settings { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    List<MeetingDraft> drafts = [];
+    bool showMeetings, showCases;
+
+    protected override void OnInitialized()
+    {
+        drafts = CctvMeeting.Read(Settings?.Meetings).Select(m => new MeetingDraft(m)).ToList();
+        (showMeetings, showCases) = (Settings?.MeetingsVisible ?? true, Settings?.CasesVisible ?? true);
+    }
+}

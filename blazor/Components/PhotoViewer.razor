@@ -4,10 +4,11 @@
 
 <dialog class="editor photos" @ref="dialog" aria-labelledby="photos-title" @onclose="() => OnClosed.InvokeAsync()">
     <header>
-        <h2 id="photos-title">@Activity.Content</h2>
-        @if (Date != DailyReportReader.Today) { <p>Adding or deleting photos changes the report for @Date.ToString("dddd d MMMM yyyy") only.</p> }
+        <h2 id="photos-title">@Title</h2>
+        @if (Owner.Date is { } date && date != DailyReportReader.Today) { <p>Adding or deleting photos changes the report for @date.ToString("dddd d MMMM yyyy") only.</p> }
     </header>
     <div class="photos-body">
+        @ChildContent
         @if (Current is { } photo)
         {
             <figure>
@@ -19,7 +20,7 @@
                     @if (Photos.Count > 1) { <button type="button" class="icon" aria-label="Previous photo" @onclick="() => Move(-1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button> }
                     <span aria-live="polite">@(Photos.IndexOf(photo) + 1) of @Photos.Count</span>
                     @if (Photos.Count > 1) { <button type="button" class="icon" aria-label="Next photo" @onclick="() => Move(1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button> }
-                    @if (Caption(photo) is { } caption) { <strong>@caption</strong> }
+                    @if (photo.Caption is { } caption) { <strong>@caption</strong> }
                 </figcaption>
             </figure>
             @if (Photos.Count > 1)
@@ -42,7 +43,7 @@
         @if (problems.Count > 0) { <div class="login-error" role="alert">@foreach (var problem in problems) { <p>@problem</p> }</div> }
         @if (confirming)
         {
-            <p role="alert">Delete this photo from this day’s report? This cannot be undone.</p>
+            <p role="alert">Delete this photo from @(Owner.Date is null ? "this case" : "this day’s report")? This cannot be undone.</p>
             <button type="button" @onclick="() => confirming = false">Keep photo</button>
             <button type="button" class="danger" disabled="@(status is not null)" @onclick="Delete">Delete photo</button>
         }
@@ -59,10 +60,12 @@
 @code {
     const int MaxFiles = 20;
 
-    [Parameter, EditorRequired] public Activity Activity { get; set; } = null!;
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public PhotoOwner Owner { get; set; } = null!;
     [Parameter, EditorRequired] public List<Photo> Photos { get; set; } = [];
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
-    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    /// <summary>Text to show above the photos.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     /// <summary>Called after each change, so the page reads the photos again.</summary>
     [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
     [Parameter, EditorRequired] public EventCallback OnClosed { get; set; }
@@ -78,13 +81,6 @@
     Photo? Current => Photos.Count == 0 ? null : Photos[Math.Min(index, Photos.Count - 1)];
 
     string Name(Photo photo) => $"Photo {Photos.IndexOf(photo) + 1} of {Photos.Count}";
-    string? Caption(Photo photo) => photo.Phase switch
-    {
-        "BEFORE" => Labelled("Before", Activity.BeforeReason),
-        "AFTER" => Labelled("After", Activity.AfterReason),
-        _ => null,
-    };
-    static string Labelled(string label, string reason) => reason.Trim() == "" ? label : $"{label}: {reason}";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -123,7 +119,7 @@
         {
             using var bytes = new MemoryStream();
             await using (var stream = file.OpenReadStream(PhotoWriter.MaxBytes)) await stream.CopyToAsync(bytes);
-            return await Writer.AddAsync(user, DepartmentId, Date, Activity.Id, bytes.ToArray());
+            return await Writer.AddAsync(user, DepartmentId, Owner, bytes.ToArray());
         }
         catch (Exception error)
         {
@@ -138,7 +134,7 @@
         index = Photos.IndexOf(photo);
         status = "Deleting photo…";
         problems.Clear();
-        if (await Writer.DeleteAsync((await Authentication).User, DepartmentId, Date, photo.Id) is { } problem) problems.Add(problem);
+        if (await Writer.DeleteAsync((await Authentication).User, DepartmentId, Owner, photo.Id) is { } problem) problems.Add(problem);
         await OnChanged.InvokeAsync();
         (status, confirming) = (null, false);
     }

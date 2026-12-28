@@ -10,8 +10,7 @@
             @foreach (var (item, index) in List.Items.Select((item, index) => (item, index)))
             {
                 <li><span>@Number.@(index + 1)</span><div>@item.Content</div>@if (item.Completed) { <em class="good">Done</em> }
-                    @{ var photos = List.Photos[item.Id].Count(); }
-                    <button type="button" class="icon @(photos > 0 ? "photo-count" : null)" title="@(photos > 0 ? "Show photos" : "Add photos")" aria-label="@(photos > 0 ? $"Show {photos} {(photos == 1 ? "photo" : "photos")} of {item.Content}" : $"Add photos to {item.Content}")" @onclick="() => OnPhotos.InvokeAsync(item)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h2.600l1-1.700h4.800l1 1.700H14v8H2zM8 6.600a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400" /></svg>@if (photos > 0) { @photos }</button>
+                    <PhotoButton Name="@item.Content" Count="List.Photos[item.Id].Count()" OnClick="() => OnPhotos.InvokeAsync(item)" />
                 </li>
             }
             @foreach (var (issue, index) in List.Issues.Select((issue, index) => (issue, index)))
