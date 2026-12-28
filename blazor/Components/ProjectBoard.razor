@@ -40,8 +40,7 @@
                             <td class="plan">
                                 <p>
                                     <strong>@project.Progress%</strong>
-                                    <span class="state">@StateName(project.State)</span>
-                                    @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }
+                                    <span class="state" title="@(project.EarlierFinishes.Count > 0 ? $"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}" : null)">@StateText(project)</span>
                                 </p>
                                 <div class="progress" aria-hidden="true" title="@(TimeUsed(project) is { } percent ? $"{project.Progress}% of the work done, {percent:0}% of the time used" : null)">
                                     <i style="width:@Percent(project.Progress)"></i>
@@ -50,9 +49,8 @@
                                 @if (TimeUsed(project) is { } time) { <p class="sr-only">@time.ToString("0")% of the time used</p> }
                                 <ul class="dates">
                                     <li>
-                                        <span>Overall</span>
-                                        @if (project.EarlierFinishes.Count > 0) { <em title="@($"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}")">Moved @(project.EarlierFinishes.Count == 1 ? "once" : $"{project.EarlierFinishes.Count} times")</em> }
                                         <strong>@Range(project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
+                                        @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }
                                     </li>
                                     @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@Range(project.Row.StartDate, project.Row.EndDate)</strong></li> }
                                 </ul>
@@ -126,6 +124,13 @@
     {
         ScheduleState.OnSchedule => "On schedule", ScheduleState.Attention => "Needs attention", _ => state.ToString(),
     };
+    /// <summary>The state, with how often the finish date moved.</summary>
+    static string StateText(ProjectView project)
+    {
+        var times = project.EarlierFinishes.Count switch { 1 => "once", var count => $"{count} times" };
+        return project.EarlierFinishes.Count == 0 ? StateName(project.State)
+            : project.State == ScheduleState.Rescheduled ? $"Rescheduled {times}" : $"{StateName(project.State)}, moved {times}";
+    }
     static string TaskName(TaskState state) => state switch { TaskState.Done => "Done", TaskState.InProgress => "In progress", _ => "To do" };
 
     /// <summary>The day's lines. With dates, a line that names a subtask shows its dates, and dated subtasks in progress that no line names follow.</summary>

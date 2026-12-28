@@ -31,6 +31,7 @@
             <input id="password" name="Password" type="password" autocomplete="current-password" required />
             <button type="button" aria-label="Show password" onclick="dashboard.togglePassword(this)">Show</button>
         </div>
+        <label class="login-remember"><input type="checkbox" name="Remember" value="true" checked="@Remember" />Remember me for 30 days</label>
         <button type="submit">Sign in</button>
     </form>
 </main>
@@ -39,6 +40,7 @@
     [CascadingParameter] HttpContext Context { get; set; } = null!;
     [SupplyParameterFromForm(FormName = "login")] string? Username { get; set; }
     [SupplyParameterFromForm(FormName = "login")] string? Password { get; set; }
+    [SupplyParameterFromForm(FormName = "login")] bool Remember { get; set; }
     bool failed;
     readonly DateOnly today = DailyReportReader.Today;
     DateOnly monday => today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
@@ -53,7 +55,7 @@
             failed = true;
             return;
         }
-        Cookie.Write(Context, user.Id);
+        Cookie.Write(Context, user.Id, Remember);
         Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(user.Department.Code)}");
     }
 }

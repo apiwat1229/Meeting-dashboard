@@ -43,6 +43,8 @@ button:disabled { cursor: default; opacity: .45; }
 .login-form [type=submit] { height: 3.1rem; border: 0; border-radius: 6px; background: #f5ad36; color: var(--navy); font-weight: 650; }
 .login-form [type=submit]:hover { background: #ffc35c; }
 .login-form [type=submit]:focus-visible { outline-color: #fff; }
+.login-form .login-remember { display: flex; align-items: center; gap: .6rem; justify-self: start; margin-bottom: 1.15rem; font-weight: 400; cursor: pointer; }
+.login-form .login-remember input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #f5ad36; cursor: pointer; }
 .login-password { position: relative; }
 .login-password input { padding-right: 4.5rem; }
 .login-password button { position: absolute; top: .4rem; right: .4rem; height: 2.3rem; padding: 0 .6rem; border: 0; border-radius: 4px; background: none; color: var(--blue); font-weight: 600; }
@@ -78,8 +80,9 @@ button:disabled { cursor: default; opacity: .45; }
 .scroll { overflow-x: auto; position: relative; }
 .projects table { width: 100%; min-width: 68rem; border-collapse: collapse; table-layout: fixed; }
 .projects th, .projects td { text-align: left; vertical-align: top; padding: .65rem 1.25rem; }
-.projects th:nth-child(1) { width: 20%; }
-.projects th:nth-child(4) { width: 30%; }
+.projects th:nth-child(1) { width: 18%; }
+.projects th:nth-child(2) { width: 23%; }
+.projects th:nth-child(4) { width: 15.5rem; }
 .projects thead th { padding-block: .35rem; color: var(--muted); font-size: .9rem; font-weight: 600; vertical-align: bottom; }
 .projects tbody tr:not(.subtasks) { border-top: 1px solid var(--line); }
 .name { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
@@ -92,8 +95,10 @@ button:disabled { cursor: default; opacity: .45; }
 .work li { position: relative; padding-left: 1rem; }
 .work li::before { content: ""; position: absolute; left: 0; top: .62em; width: .36em; height: .36em; border-radius: 50%; background: var(--blue); }
 .work .is-done::before { width: .32em; height: .62em; top: .36em; left: .12em; border-radius: 0; background: none; border: solid var(--good); border-width: 0 .15em .15em 0; rotate: 42deg; }
-.work .when { display: flex; flex-wrap: wrap; gap: 0 .8rem; font-size: .9rem; color: var(--muted); }
-.work .when .left { margin: 0; font-weight: 600; }
+.work .when { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .7rem; margin-top: .15rem; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.work .when .left { margin: 0; padding: .08rem .55rem; border-radius: 5px; background: var(--canvas); font-weight: 650; }
+.work .when .is-soon { background: var(--warn-soft); }
+.work .when .is-late { background: var(--bad-soft); }
 .was, .unnamed { color: var(--muted); }
 
 .plan { --tone: #18a96b; }
@@ -101,16 +106,15 @@ button:disabled { cursor: default; opacity: .45; }
 .is-attention .plan { --tone: #e39a1f; }
 .is-delayed .plan { --tone: #d93f42; }
 .is-complete .plan { --tone: #3a7fd0; }
-.plan p { display: flex; flex-wrap: wrap; gap: 0 .7rem; align-items: baseline; }
-.plan p:first-child strong { font-size: 1.45rem; line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan p { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; font-size: .93rem; }
+.plan p:first-child strong { font-size: 1.4rem; line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; }
 /* The fill is the work done and the line is the report's day. A fill that ends before the line is behind its time. */
 .progress { position: relative; height: .7rem; margin-top: .35rem; border-radius: 3px; background: #dfe7f0; }
 .progress i { display: block; height: 100%; border-radius: 3px; background: var(--tone); }
 .progress b { position: absolute; inset-block: -.25rem; width: 3px; translate: -1.5px 0; background: var(--navy); }
 .dates { margin-top: .4rem; font-size: .9rem; color: var(--muted); }
-.dates li { display: flex; gap: .8rem; }
-.dates li > :last-child { margin-left: auto; white-space: nowrap; }
-.dates strong, .dates li:first-child > span { color: var(--ink); font-weight: 600; }
+.dates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .5rem; }
+.dates strong { color: var(--ink); font-weight: 600; }
 .left { margin-left: auto; font-weight: 600; color: var(--muted); }
 .left.is-soon { color: var(--warn); }
 .left.is-late { color: var(--bad); }

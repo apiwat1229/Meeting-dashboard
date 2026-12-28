@@ -16,16 +16,17 @@ namespace MeetingDashboard.Auth;
 public class SessionCookie(string secret, bool secure)
 {
     public const string Name = "it_dashboard_session";
-    static readonly TimeSpan Lifetime = TimeSpan.FromHours(12);
+    static readonly TimeSpan Lifetime = TimeSpan.FromHours(12), RememberedLifetime = TimeSpan.FromDays(30);
     readonly byte[] key = Encoding.UTF8.GetBytes(secret);
 
     public record Payload(int UserId, long ExpiresAt);
 
-    public void Write(HttpContext context, int userId)
+    public void Write(HttpContext context, int userId, bool remember)
     {
-        var expiresAt = DateTimeOffset.UtcNow.Add(Lifetime).ToUnixTimeMilliseconds();
+        var lifetime = remember ? RememberedLifetime : Lifetime;
+        var expiresAt = DateTimeOffset.UtcNow.Add(lifetime).ToUnixTimeMilliseconds();
         var body = Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(new Payload(userId, expiresAt), JsonSerializerOptions.Web));
-        context.Response.Cookies.Append(Name, $"{body}.{Sign(body)}", new CookieOptions { HttpOnly = true, Secure = secure, SameSite = SameSiteMode.Lax, Path = "/", MaxAge = Lifetime });
+        context.Response.Cookies.Append(Name, $"{body}.{Sign(body)}", new CookieOptions { HttpOnly = true, Secure = secure, SameSite = SameSiteMode.Lax, Path = "/", MaxAge = lifetime });
     }
 
     public Payload? Read(HttpContext context)
