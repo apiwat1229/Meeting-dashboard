@@ -38,6 +38,7 @@
             }
         }
         else { <p class="nothing">No photos yet.</p> }
+        @Below
     </div>
     <footer>
         @if (problems.Count > 0) { <div class="login-error" role="alert">@foreach (var problem in problems) { <p>@problem</p> }</div> }
@@ -66,6 +67,8 @@
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
     /// <summary>Text to show above the photos.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Text to show under the photos.</summary>
+    [Parameter] public RenderFragment? Below { get; set; }
     /// <summary>Called after each change, so the page reads the photos again.</summary>
     [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
     [Parameter, EditorRequired] public EventCallback OnClosed { get; set; }

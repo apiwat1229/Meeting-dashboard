@@ -1,0 +1,44 @@
+@inject CsrWriter Writer
+
+<EditorDialog Title="@(Issue is null ? "Add follow-up" : "Edit follow-up")" Date="Date" SaveLabel="@(Issue is null ? "Add follow-up" : "Save follow-up")" SavedMessage="@(Issue is null ? "Follow-up added" : "Follow-up saved")" Narrow
+              Save="user => Writer.SaveFollowUpAsync(user, DepartmentId, Date, draft)" Delete="@(Issue is null ? null : user => Writer.DeleteFollowUpAsync(user, DepartmentId, Date, Issue.Id))" ItemKind="follow-up" OnClosed="OnClosed">
+    <DeleteQuestion>Delete this follow-up from this day’s report? This cannot be undone.</DeleteQuestion>
+    <ChildContent>
+        <label class="wide">What needs follow-up<input required minlength="3" maxlength="180" @bind="draft.Title" /></label>
+        <label class="half">Severity
+            <select @bind="draft.Severity">
+                <option value="@Severity.High">High</option><option value="@Severity.Medium">Medium</option>
+                @if (Issue?.Severity == Severity.Low) { <option value="@Severity.Low">Low</option> }
+            </select>
+        </label>
+        @if (Issue is not null) { <label class="half">State<select @bind="draft.State"><option value="@IssueState.Open">Open</option><option value="@IssueState.Closed">Closed</option></select></label> }
+        <label class="wide">Next step<textarea rows="2" maxlength="500" @bind="draft.NextStep"></textarea></label>
+        <label class="wide">Details<textarea rows="3" maxlength="1000" @bind="draft.Detail"></textarea></label>
+        <label class="wide">Prevention<textarea rows="2" maxlength="1000" @bind="draft.Prevention"></textarea></label>
+        <label class="wide">Activity (optional)
+            <select @bind="draft.ActivityId"><option value="">None</option>@foreach (var item in Report.Activities) { <option value="@item.Id">@item.Content</option> }</select>
+        </label>
+        @if (Report.Projects.Count > 0)
+        {
+            <label class="wide">Program (optional)
+                <select @bind="draft.ProjectId"><option value="">None</option>@foreach (var item in Report.Projects) { <option value="@item.Row.Id">@item.Row.Name</option> }</select>
+            </label>
+        }
+    </ChildContent>
+</EditorDialog>
+
+@code {
+    /// <summary>Null to add a follow-up.</summary>
+    [Parameter] public Issue? Issue { get; set; }
+    [Parameter, EditorRequired] public DailyReport Report { get; set; } = null!;
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    FollowUpDraft draft = new();
+
+    protected override void OnInitialized()
+    {
+        if (Issue is { } i) draft = new() { Id = i.Id, Title = i.Title, Severity = i.Severity, State = i.State, ProjectId = i.ProjectId, ActivityId = i.RelatedActivityId, Detail = i.Detail, NextStep = i.NextStep, Prevention = i.Prevention };
+    }
+}

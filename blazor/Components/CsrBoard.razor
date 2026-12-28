@@ -1,0 +1,137 @@
+@* The daily page of CSR & GA: work by area first, then programs, follow-ups and photos *@
+<main class="page">
+    <div class="band">
+        @foreach (var (area, index) in Areas.Select((area, index) => (area, index)))
+        {
+            var items = Items.Where(a => a.Area == area).ToList();
+            <section>
+                <div class="system-head">
+                    <h2><span>@(index + 1).</span> @AreaName(area)</h2>
+                    @if (items.Count > 0) { <span class="nothing">@items.Count(a => a.Completed) of @items.Count done</span> }
+                    @if (Report.Exists) { <button type="button" class="add" aria-label="Add activity to @AreaName(area)" @onclick="() => OnEditActivity.InvokeAsync((area, null))">Add</button> }
+                </div>
+                @if (items.Count == 0) { <p class="nothing">No activities on this day.</p> }
+                else { @Activities(items, index + 1) }
+            </section>
+        }
+    </div>
+    @if (Other.Count > 0)
+    {
+        <div class="band one"><section><div class="system-head"><h2>@AreaName(WorkArea.General)</h2><span class="nothing">Edit an activity to choose its work area</span></div>@Activities(Other, null)</section></div>
+    }
+
+    <ProjectBoard Number="4" Title="CSR programs and commitments" Kind="program" Projects="Report.Projects" Date="Date" CanEdit="Report.Exists" OnEdit="OnEditProgram" />
+
+    <div class="band one">
+        <section>
+            <div class="system-head">
+                <h2><span>5.</span> Site follow-ups and safety</h2>
+                @if (Report.Issues.Count > 0) { <span class="nothing">@Report.Issues.Count(i => i.State == IssueState.Open) open</span> }
+                @if (Report.Exists) { <button type="button" class="add" @onclick="() => OnEditFollowUp.InvokeAsync(null)">Add follow-up</button> }
+            </div>
+            @if (Report.Issues.Count == 0) { <p class="nothing">No follow-ups on this day.</p> }
+            <ul class="lines">
+                @foreach (var (issue, index) in Report.Issues.OrderBy(i => i.State).Select((issue, index) => (issue, index)))
+                {
+                    <li>
+                        <span>5.@(index + 1)</span>
+                        <div>@issue.Title
+                            @if (issue.NextStep != "") { <small>Next step: @issue.NextStep</small> }
+                            @if (Items.FirstOrDefault(a => a.Id == issue.RelatedActivityId) is { } related) { <small>Activity: @related.Content</small> }
+                        </div>
+                        <em class="@(issue.State == IssueState.Closed ? "good" : issue.Severity == Severity.High ? "bad" : "warn")">@(issue.State == IssueState.Closed ? "Closed" : issue.Severity == Severity.High ? "High" : "Open")</em>
+                        @if (Report.Exists) { <EditButton Label="@($"Edit follow-up {issue.Title}")" OnClick="() => OnEditFollowUp.InvokeAsync(issue)" /> }
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+
+    <section class="history" aria-labelledby="history-title">
+        <div class="system-head"><h2 id="history-title"><span>6.</span> Activity photos</h2><span class="nothing">@(history.Count == 0 ? "" : $"{history.Sum(h => h.Photos.Count)} photos, up to {Date:d MMMM yyyy}")</span></div>
+        @if (history.Count == 0) { <p class="nothing">No photos yet. Add them with the camera button of an activity.</p> }
+        @foreach (var group in history.GroupBy(h => h.Activity.Area).OrderBy(g => g.Key))
+        {
+            var all = expanded.Contains(group.Key);
+            <h3>@AreaName(group.Key)</h3>
+            <ul class="cards">
+                @foreach (var item in all ? group : group.Take(Latest))
+                {
+                    <li @key="item.Activity.Id">
+                        <button type="button" @onclick="() => OnShow.InvokeAsync(item.Activity)">
+                            <img src="@Cover(item)" alt="" loading="lazy" decoding="async" />
+                            <strong>@item.Activity.Content</strong>
+                            <span>@item.Activity.ActivityDate.ToString("d MMM yyyy")@(item.Photos.Count > 1 ? $", {item.Photos.Count} photos" : "")</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (group.Count() > Latest)
+            {
+                <button type="button" class="quiet" aria-expanded="@(all ? "true" : "false")" aria-label="@(all ? $"Show the latest {Latest}" : $"Show all {group.Count()}") from @AreaName(group.Key)" @onclick="() => { if (!expanded.Remove(group.Key)) expanded.Add(group.Key); }">@(all ? $"Show the latest {Latest}" : $"Show all {group.Count()}")</button>
+            }
+        }
+    </section>
+</main>
+
+@code {
+    const int Latest = 6;
+    public static readonly WorkArea[] Areas = [WorkArea.Csr, WorkArea.Ga, WorkArea.Support];
+
+    [Parameter, EditorRequired] public DailyReport Report { get; set; } = null!;
+    [Parameter, EditorRequired] public List<PhotoActivity> History { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<(WorkArea Area, Activity? Activity)> OnEditActivity { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Activity> OnShow { get; set; }
+    [Parameter, EditorRequired] public EventCallback<ProjectView?> OnEditProgram { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Issue?> OnEditFollowUp { get; set; }
+
+    readonly HashSet<WorkArea> expanded = [];
+    List<PhotoActivity> history = [];
+
+    // Everything on this day, also work carried over that is done, so it does not disappear when someone marks it done.
+    List<Activity> Items => Report.Activities;
+    List<Activity> Other => Items.Where(a => a.Area == WorkArea.General).ToList();
+
+    // Unfinished work is copied to the next day with its photos, so only its latest copy is shown.
+    protected override void OnParametersSet()
+    {
+        var shown = History.Where(h => h.Photos.Any(p => !PhotoStore.IsVideo(p.Url))).ToList();
+        var copies = shown.Where(h => h.Activity.Section == Section.Yesterday).Select(h => (h.Activity.ReportDate, h.Activity.Content, Cover(h))).ToHashSet();
+        history = shown.Where(h => !copies.Contains((h.Activity.ReportDate.AddDays(1), h.Activity.Content, Cover(h)))).ToList();
+    }
+
+    static string Cover(PhotoActivity item) => item.Photos.First(p => !PhotoStore.IsVideo(p.Url)).Url;
+
+    public static string AreaName(WorkArea area) => area switch
+    {
+        WorkArea.Csr => "CSR and community", WorkArea.Ga => "GA, grounds and safety", WorkArea.Support => "Support and coordination", _ => "Other activities",
+    };
+
+    /// <summary>The details without the title, which imported reports repeat at the start, sometimes with a number.</summary>
+    public static string Details(Activity activity)
+    {
+        var text = activity.Description.Trim();
+        foreach (var start in new[] { text, System.Text.RegularExpressions.Regex.Replace(text, @"^\d+\.\s*", "") })
+            if (start.StartsWith(activity.Content, StringComparison.Ordinal) && start[activity.Content.Length..] is var rest && (rest == "" || char.IsWhiteSpace(rest[0]))) return rest.Trim();
+        return text;
+    }
+
+    RenderFragment Activities(List<Activity> items, int? number) => @<ul class="lines">
+        @foreach (var (item, index) in items.Select((item, index) => (item, index)))
+        {
+            <li @key="item.Id">
+                @if (number is not null) { <span>@number.@(index + 1)</span> }
+                <div>
+                    <button type="button" class="open" @onclick="() => OnShow.InvokeAsync(item)">@item.Content</button>
+                    @if (Details(item) is { Length: > 0 } details) { <small class="clamp">@details</small> }
+                    @if (item.SupplierName is { } supplier) { <small>Supplier: @supplier</small> }
+                    @if (item.Section == Section.Yesterday) { <small>Carried over from the day before</small> }
+                </div>
+                @if (item.Completed) { <em class="good">Done</em> } else if (item.Progress > 0) { <em>@item.Progress%</em> }
+                @if (Report.Exists || Report.Today.Photos.Contains(item.Id)) { <PhotoButton Name="@item.Content" Count="Report.Today.Photos[item.Id].Count()" OnClick="() => OnShow.InvokeAsync(item)" /> }
+                @if (Report.Exists) { <EditButton Label="@($"Edit {item.Content}")" OnClick="() => OnEditActivity.InvokeAsync((item.Area, item))" /> }
+            </li>
+        }
+    </ul>;
+}

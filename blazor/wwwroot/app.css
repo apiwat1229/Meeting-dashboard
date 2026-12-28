@@ -188,6 +188,17 @@ fieldset > .quiet { margin-top: .4rem; }
 .meeting-row .icon { margin-bottom: .25rem; }
 .meeting-row .members { grid-column: 1 / -1; }
 
+/* CSR and GA */
+.lines .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.history h3 { margin: .7rem 0 .5rem; font-size: 1.05rem; font-weight: 650; }
+.cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.1rem 1rem; }
+.cards button { display: grid; align-content: start; gap: .1rem; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.cards img { display: block; width: 100%; aspect-ratio: 4 / 3; margin-bottom: .35rem; object-fit: cover; border-radius: 6px; background: var(--line); }
+.cards strong { font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.cards button:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+.cards span { color: var(--muted); font-size: .9rem; }
+.history > .quiet { margin: .8rem 0 .4rem; }
+
 /* Photos of an activity or a case */
 .lines .photo-count { grid-auto-flow: column; width: auto; padding: 0 .5rem; gap: .35rem; font-weight: 600; background: var(--canvas); }
 .editor.photos { width: min(76rem, 100vw - 2rem); }
@@ -214,6 +225,7 @@ fieldset > .quiet { margin-top: .4rem; }
 .band > section { padding: .95rem 1.25rem 1.1rem; }
 .band > section + section { border-left: 1px solid var(--line); }
 .band h2 { margin-bottom: .5rem; }
+.band.one { grid-template-columns: minmax(0, 1fr); }
 .lines li { display: flex; gap: .6rem; padding: .4rem 0; }
 .lines li + li { border-top: 1px solid var(--line); }
 .lines li > span { color: var(--blue); font-weight: 600; }
@@ -246,7 +258,8 @@ fieldset > .quiet { margin-top: .4rem; }
   .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .login-band { padding: 2rem 1.5rem; }
   .login-form { align-self: start; margin-block: 2rem; margin-inline: auto; }
-  .band { grid-template-columns: 1fr; }
+  .band { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .band > section + section { border-left: 0; border-top: 1px solid var(--line); }
   .projects table, .projects tbody, .projects tr, .projects td, .projects tbody th { display: block; width: auto !important; min-width: 0; }
   .projects thead { display: none; }

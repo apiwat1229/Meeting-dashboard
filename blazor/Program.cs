@@ -22,12 +22,14 @@ builder.Services.AddDbContextFactory<DashboardDb>(options => options.UseNpgsql(b
     .MapEnum<ProjectState>("project_status")
     .MapEnum<TaskState>("project_task_status")
     .MapEnum<Section>("activity_section")
+    .MapEnum<WorkArea>("activity_category")
     .MapEnum<Severity>("issue_severity")
     .MapEnum<IssueState>("issue_state")));
 builder.Services.AddSingleton<DailyReportReader>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<PhotoStore>(services, Path.GetFullPath(uploads, builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<PhotoWriter>();
 builder.Services.AddSingleton<CctvWriter>();
+builder.Services.AddSingleton<CsrWriter>();
 builder.Services.AddSingleton<ProjectWriter>();
 builder.Services.AddSingleton<SectionWriter>();
 builder.Services.AddSingleton<DayCopier>();

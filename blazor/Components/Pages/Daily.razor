@@ -33,66 +33,81 @@
         </nav>
     </header>
 
-    @if (department.Code == "CSR-GA")
+    @if (report is not null)
     {
-        <main class="page"><p class="nothing">The CSR &amp; GA page is not part of this trial yet.</p></main>
-    }
-    else if (report is not null)
-    {
-        <main class="page">
-            <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
-            <div class="band">
-                <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" />
-                <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" />
-                <section class="focus">
-                    <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
-                    @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
-                    {
-                        <p class="nothing">No focus chosen for today.</p>
-                    }
-                    <ol>
-                        @foreach (var item in report.Focus)
+        @if (IsCsr)
+        {
+            <CsrBoard Report="report" History="history" Date="date" OnEditActivity="item => (editing, area, shown) = (Form.Activity, item.Area, item.Activity)" OnShow="ShowPhotos"
+                      OnEditProgram="project => (editing, edited) = (Form.Project, project)" OnEditFollowUp="issue => (editing, followUp) = (Form.FollowUp, issue)" />
+        }
+        else
+        {
+            <main class="page">
+                <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
+                <div class="band">
+                    <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" OnPhotos="ShowPhotos" />
+                    <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" OnPhotos="ShowPhotos" />
+                    <section class="focus">
+                        <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
+                        @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
                         {
-                            <li><strong>@item.Name</strong>@foreach (var task in item.Tasks) { <span>@task</span> }</li>
+                            <p class="nothing">No focus chosen for today.</p>
                         }
-                        @foreach (var note in report.FocusNotes) { <li><strong>@note</strong></li> }
-                    </ol>
-                </section>
-            </div>
-            <div class="band">
-                <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras">
-                    <Meetings>
-                        @if (report.Exists)
-                        {
-                            <CctvMeetings Settings="report.Settings" Cases="report.Cases" Photos="report.CasePhotos" OnEditMeetings="() => editing = Form.Meetings"
-                                          OnEditCase="item => (editing, meetingCase) = (Form.Case, item)" OnShowCase="item => (editing, meetingCase) = (Form.CasePhotos, item)" />
-                        }
-                    </Meetings>
-                </SystemColumns>
-                <section>
-                    <div class="system-head"><h2><span>7.</span> Other</h2><button type="button" class="add" @onclick="() => (editing, announcement) = (Form.Announcement, null)">Add announcement</button></div>
-                    @if (report.Announcements.Count == 0)
-                    {
-                        <p class="nothing">No announcements.</p>
-                    }
-                    else
-                    {
-                        <ul class="lines">
-                            @foreach (var item in report.Announcements)
+                        <ol>
+                            @foreach (var item in report.Focus)
                             {
-                                <li><div><strong>@item.Topic</strong>@if (item.Detail != "") { <small>@item.Detail</small> }</div>@if (item.Responsible != "") { <em>@item.Responsible</em> }<EditButton Label="@($"Edit {item.Topic}")" OnClick="() => (editing, announcement) = (Form.Announcement, item)" /></li>
+                                <li><strong>@item.Name</strong>@foreach (var task in item.Tasks) { <span>@task</span> }</li>
                             }
-                        </ul>
-                    }
-                </section>
-            </div>
-        </main>
+                            @foreach (var note in report.FocusNotes) { <li><strong>@note</strong></li> }
+                        </ol>
+                    </section>
+                </div>
+                <div class="band">
+                    <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras">
+                        <Meetings>
+                            @if (report.Exists)
+                            {
+                                <CctvMeetings Settings="report.Settings" Cases="report.Cases" Photos="report.CasePhotos" OnEditMeetings="() => editing = Form.Meetings"
+                                              OnEditCase="item => (editing, meetingCase) = (Form.Case, item)" OnShowCase="item => (editing, meetingCase) = (Form.CasePhotos, item)" />
+                            }
+                        </Meetings>
+                    </SystemColumns>
+                    <section>
+                        <div class="system-head"><h2><span>7.</span> Other</h2><button type="button" class="add" @onclick="() => (editing, announcement) = (Form.Announcement, null)">Add announcement</button></div>
+                        @if (report.Announcements.Count == 0)
+                        {
+                            <p class="nothing">No announcements.</p>
+                        }
+                        else
+                        {
+                            <ul class="lines">
+                                @foreach (var item in report.Announcements)
+                                {
+                                    <li><div><strong>@item.Topic</strong>@if (item.Detail != "") { <small>@item.Detail</small> }</div>@if (item.Responsible != "") { <em>@item.Responsible</em> }<EditButton Label="@($"Edit {item.Topic}")" OnClick="() => (editing, announcement) = (Form.Announcement, item)" /></li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                </div>
+            </main>
+        }
         @switch (editing)
         {
-            case Form.Project: <ProjectForm Project="edited" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Project: <ProjectForm Project="edited" Kind="@(IsCsr ? "program" : "project")" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
-            case Form.Photos: <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Photos="report.Today.Photos[shown.Id].ToList()" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)" /> break;
+            case Form.Photos:
+                <PhotoViewer Title="@shown!.Content" Owner="PhotoOwner.Of(shown)" Photos="ShownPhotos" DepartmentId="department.Id" OnChanged="ReadAsync" OnClosed="() => FormClosed(null)">
+                    <ChildContent>
+                        @if (IsCsr) { <p class="nothing">@CsrBoard.AreaName(shown.Area), @shown.ActivityDate.ToString("d MMMM yyyy")@(shown.Completed ? ", done" : shown.Progress > 0 ? $", {shown.Progress}%" : "")</p> }
+                    </ChildContent>
+                    <Below>
+                        @if (IsCsr && CsrBoard.Details(shown) is { Length: > 0 } details) { <p class="case-detail">@details</p> }
+                    </Below>
+                </PhotoViewer>
+                break;
+            case Form.Activity: <ActivityDetailsForm Activity="shown" Area="area" PhotoCount="@(shown is null ? 0 : report.Today.Photos[shown.Id].Count())" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.FollowUp: <FollowUpForm Issue="followUp" Report="report" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
             case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
@@ -123,13 +138,20 @@
     DailyReport? report;
     ProjectView? edited;
     Announcement? announcement;
+    List<PhotoActivity> history = [];
     Activity? shown;
+    WorkArea area;
+    Issue? followUp;
     MeetingCase? meetingCase;
     Form editing;
     string? message;
     int messageId;
 
-    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos }
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement, Photos, Meetings, Case, CasePhotos, Activity, FollowUp }
+
+    bool IsCsr => department?.Code == "CSR-GA";
+    // The photo history also opens activities from earlier reports.
+    List<Photo> ShownPhotos => shown!.ReportDate == date ? report!.Today.Photos[shown.Id].ToList() : history.Find(h => h.Activity.Id == shown.Id)?.Photos ?? [];
 
     // A screen that stays open moves on to the new day by itself, but never while someone is filling in a form.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -177,7 +199,12 @@
         await ReadAsync();
     }
 
-    async Task ReadAsync() => report = await Reader.ReadAsync(department!.Id, date);
+    async Task ReadAsync()
+    {
+        // Both change together, because one page shows them.
+        var past = IsCsr ? await Reader.ReadPhotoHistoryAsync(department!.Id, date) : [];
+        (report, history) = (await Reader.ReadAsync(department!.Id, date), past);
+    }
 
     void ShowPhotos(Activity activity) => (editing, shown) = (Form.Photos, activity);
 

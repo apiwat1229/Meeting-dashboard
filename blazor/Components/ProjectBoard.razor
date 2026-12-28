@@ -1,13 +1,13 @@
 <section class="projects" aria-labelledby="projects-title">
     <div class="projects-head">
-        <h2 id="projects-title"><span>1.</span> Active projects</h2>
-        <p>@Summary</p>
+        <h2 id="projects-title"><span>@Number.</span> @Title</h2>
+        <p>@(Projects.Count == 0 ? "" : Summary)</p>
         @if (Projects.Any(p => p.EarlierFinishes.Count > 0)) { <p class="key"><i class="moved"></i>Earlier finish dates</p> }
-        @if (CanEdit) { <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add project</button> }
+        @if (CanEdit) { <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add @Kind</button> }
     </div>
     @if (Projects.Count == 0)
     {
-        <p class="nothing">@(CanEdit ? "No projects in this day’s report." : "This day’s report has not been created yet.")</p>
+        <p class="nothing">@(CanEdit ? $"No {Kind}s in this day’s report." : "This day’s report has not been created yet.")</p>
     }
     else
     {
@@ -15,7 +15,7 @@
             <table>
                 <thead>
                     <tr>
-                        <th scope="col">Project</th>
+                        <th scope="col">@(char.ToUpperInvariant(Kind[0]) + Kind[1..])</th>
                         <th scope="col">Yesterday</th>
                         <th scope="col">Today</th>
                         <th scope="col" class="plan">
@@ -36,7 +36,7 @@
                             <th scope="row">
                                 <div class="name">
                                 <button type="button" class="toggle" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(project.Row.Id)">
-                                    <span>1.@(index + 1)</span><span>@project.Row.Name<small>@project.Tasks.Count(t => t.Status == TaskState.Done) of @project.Tasks.Count subtasks done</small></span>
+                                    <span>@Number.@(index + 1)</span><span>@project.Row.Name<small>@project.Tasks.Count(t => t.Status == TaskState.Done) of @project.Tasks.Count subtasks done</small></span>
                                 </button>
                                 @if (CanEdit) { <EditButton Label="@($"Edit {project.Row.Name}")" OnClick="() => OnEdit.InvokeAsync(project)" /> }
                                 </div>
@@ -93,6 +93,10 @@
 @code {
     [Parameter, EditorRequired] public List<ProjectView> Projects { get; set; } = [];
     [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public int Number { get; set; } = 1;
+    [Parameter] public string Title { get; set; } = "Active projects";
+    /// <summary>What this department calls a project.</summary>
+    [Parameter] public string Kind { get; set; } = "project";
 
     [Parameter] public bool CanEdit { get; set; }
     /// <summary>Asks the page to open the form for a project, or for a new one when there is none.</summary>

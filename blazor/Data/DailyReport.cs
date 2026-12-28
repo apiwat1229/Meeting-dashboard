@@ -10,10 +10,13 @@ public record ProjectView(Project Row, ScheduleState State, int Progress, List<D
 /// <summary>The caption is only for before and after photos.</summary>
 public record Photo(int Id, string Url, string? Caption);
 public record ActivityList(List<Activity> Items, List<Issue> Issues, ILookup<int, Photo> Photos);
+/// <summary>An activity from this or an earlier report, with its photos.</summary>
+public record PhotoActivity(Activity Activity, List<Photo> Photos);
 public record FocusView(string Name, List<string> Tasks);
 public record DailyReport(
     List<ProjectView> Projects, ActivityList Yesterday, ActivityList Today, List<FocusView> Focus, List<string> FocusNotes,
-    List<ServiceStatus> Services, ReportSettings? Settings, List<Announcement> Announcements, List<MeetingCase> Cases, ILookup<string, Photo> CasePhotos, bool Exists);
+    List<ServiceStatus> Services, ReportSettings? Settings, List<Announcement> Announcements, List<MeetingCase> Cases, ILookup<string, Photo> CasePhotos,
+    List<Activity> Activities, List<Issue> Issues, bool Exists);
 
 /// <summary>Reads one department's report for one day, with the same rules as src/lib/data.ts.</summary>
 public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
@@ -40,7 +43,7 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             select new { project.SeriesId, change.Field, change.OldValue, change.NewValue }).ToListAsync();
         var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
         var media = await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).OrderBy(m => m.Id).ToListAsync();
-        var photos = media.OrderBy(m => m.Phase switch { "BEFORE" => 0, "AFTER" => 1, _ => 2 }).ToLookup(m => m.ActivityId!.Value, m => new Photo(m.Id, m.Url, Caption(m, activities.First(a => a.Id == m.ActivityId))));
+        var photos = Photos(media, activities);
         var issues = await db.Issues.Where(i => i.DepartmentId == departmentId && i.ReportDate == date).OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync();
         var services = await db.Services.Where(s => s.DepartmentId == departmentId && s.ReportDate == date && ServiceKeys.Contains(s.Key)).ToListAsync();
         var settingsId = $"{departmentId}:{date:yyyy-MM-dd}";
@@ -83,8 +86,26 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             .Select(p => new FocusView(p.Row.Name, p.Tasks.Where(t => focusTasks.Contains(t.Id)).Select(t => t.Title).ToList())).ToList();
 
         return new DailyReport(projectViews, new(yesterday, Related(Section.Yesterday), photos), new(today, Related(Section.Today), photos), focus, Lines(settings?.FocusNotes),
-            services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements, cases, casePhotos,
+            services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements, cases, casePhotos, activities, issues,
             await db.Days.AnyAsync(d => d.DepartmentId == departmentId && d.ReportDate == date));
+    }
+
+    /// <summary>Every activity with photos up to this day, latest first.</summary>
+    public async Task<List<PhotoActivity>> ReadPhotoHistoryAsync(int departmentId, DateOnly date)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate <= date && db.Media.Any(m => m.ActivityId == a.Id)).OrderByDescending(a => a.ReportDate).ThenByDescending(a => a.Id).ToListAsync();
+        var media = await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate <= date)).OrderBy(m => m.Id).ToListAsync();
+        var photos = Photos(media, activities);
+        return activities.Select(a => new PhotoActivity(a, photos[a.Id].ToList())).Where(a => a.Photos.Count > 0).ToList();
+    }
+
+    static ILookup<int, Photo> Photos(List<MediaAttachment> media, List<Activity> activities)
+    {
+        var owners = activities.ToDictionary(a => a.Id);
+        // A photo added between the two queries has no activity here yet.
+        return media.Where(m => owners.ContainsKey(m.ActivityId!.Value)).OrderBy(m => m.Phase switch { "BEFORE" => 0, "AFTER" => 1, _ => 2 }).ToLookup(m => m.ActivityId!.Value, m => new Photo(m.Id, m.Url, Caption(m, owners[m.ActivityId!.Value])));
     }
 
     static string? Caption(MediaAttachment photo, Activity activity)

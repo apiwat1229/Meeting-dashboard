@@ -25,6 +25,7 @@ public class DashboardDb(DbContextOptions<DashboardDb> options) : DbContext(opti
 public enum ProjectState { [PgName("ON_TRACK")] OnTrack, [PgName("ATTENTION")] Attention, [PgName("DELAY")] Delay, [PgName("FINISH")] Finish }
 public enum TaskState { [PgName("TODO")] Todo, [PgName("IN_PROGRESS")] InProgress, [PgName("DONE")] Done }
 public enum Section { [PgName("YESTERDAY")] Yesterday, [PgName("TODAY")] Today, [PgName("OTHER")] Other }
+public enum WorkArea { [PgName("CSR")] Csr, [PgName("GA")] Ga, [PgName("SUPPORT")] Support, [PgName("GENERAL")] General }
 public enum Severity { [PgName("HIGH")] High, [PgName("MEDIUM")] Medium, [PgName("LOW")] Low }
 public enum IssueState { [PgName("OPEN")] Open, [PgName("CLOSED")] Closed }
 
@@ -110,6 +111,14 @@ public class Activity
     [Column("completed")] public bool Completed { get; set; }
     [Column("progress")] public int Progress { get; set; }
     [Column("activity_date")] public DateOnly ActivityDate { get; set; }
+    /// <summary>Only CSR and GA sorts its work into areas.</summary>
+    [Column("category")] public WorkArea Area { get; set; } = WorkArea.General;
+    [Column("description")] public string Description { get; set; } = "";
+    [Column("start_date")] public DateOnly? StartDate { get; set; }
+    [Column("finish_date")] public DateOnly? FinishDate { get; set; }
+    [Column("supplier_required")] public bool SupplierRequired { get; set; }
+    [Column("supplier_name")] public string? SupplierName { get; set; }
+    [Column("supplier_phone")] public string? SupplierPhone { get; set; }
     [Column("before_reason")] public string BeforeReason { get; set; } = "";
     [Column("after_reason")] public string AfterReason { get; set; } = "";
     [Column("sort_order")] public int SortOrder { get; set; }
@@ -121,9 +130,14 @@ public class Issue
     [Column("id")] public int Id { get; set; }
     [Column("department_id")] public int DepartmentId { get; set; }
     [Column("report_date")] public DateOnly ReportDate { get; set; }
+    [Column("project_id")] public int? ProjectId { get; set; }
     [Column("related_section")] public Section? RelatedSection { get; set; }
     [Column("related_activity_id")] public int? RelatedActivityId { get; set; }
     [Column("title")] public string Title { get; set; } = "";
+    [Column("detail")] public string Detail { get; set; } = "";
+    [Column("next_step")] public string NextStep { get; set; } = "";
+    [Column("prevention")] public string Prevention { get; set; } = "";
+    [Column("updated_at")] public DateTime UpdatedAt { get; set; }
     [Column("severity")] public Severity Severity { get; set; }
     [Column("state")] public IssueState State { get; set; }
     [Column("sort_order")] public int SortOrder { get; set; }
@@ -196,6 +210,7 @@ public class MediaAttachment
 {
     [Column("id")] public int Id { get; set; }
     [Column("activity_id")] public int? ActivityId { get; set; }
+    [Column("issue_id")] public int? IssueId { get; set; }
     [Column("cctv_meeting_case_id")] public string? CaseId { get; set; }
     /// <summary>GENERAL, BEFORE or AFTER.</summary>
     [Column("activity_phase")] public string Phase { get; set; } = "GENERAL";

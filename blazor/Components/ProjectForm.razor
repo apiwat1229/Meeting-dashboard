@@ -1,10 +1,10 @@
 @inject ProjectWriter Writer
 
-<EditorDialog Title="@(draft.Id is null ? "Add project" : "Edit project")" Date="Date" SaveLabel="@(draft.Id is null ? "Add project" : "Save project")" SavedMessage="@(draft.Id is null ? "Project added" : "Project saved")"
-              Save="user => Writer.SaveAsync(user, DepartmentId, Date, draft)" Delete="@(draft.Id is { } id ? user => Writer.DeleteAsync(user, DepartmentId, Date, id) : null)" ItemKind="project" OnClosed="OnClosed">
+<EditorDialog Title="@(draft.Id is null ? $"Add {Kind}" : $"Edit {Kind}")" Date="Date" SaveLabel="@(draft.Id is null ? $"Add {Kind}" : $"Save {Kind}")" SavedMessage="@($"{Name} {(draft.Id is null ? "added" : "saved")}")"
+              Save="user => Writer.SaveAsync(user, DepartmentId, Date, draft)" Delete="@(draft.Id is { } id ? user => Writer.DeleteAsync(user, DepartmentId, Date, id) : null)" ItemKind="@Kind" OnClosed="OnClosed">
     <DeleteQuestion>Delete <strong>@Project!.Row.Name</strong> and its subtasks from this day’s report? This cannot be undone.</DeleteQuestion>
     <ChildContent>
-        <label class="wide">Project name<input @bind="draft.Name" required minlength="2" maxlength="140" autofocus /></label>
+        <label class="wide">@Name name<input @bind="draft.Name" required minlength="2" maxlength="140" autofocus /></label>
         <label>Status
             <select @bind="draft.Status"><option value="@ProjectState.OnTrack">In progress</option><option value="@ProjectState.Finish">Finished</option></select>
         </label>
@@ -44,11 +44,14 @@
 
 @code {
     [Parameter] public ProjectView? Project { get; set; }
+    /// <summary>What this department calls a project.</summary>
+    [Parameter] public string Kind { get; set; } = "project";
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
     [Parameter, EditorRequired] public DateOnly Date { get; set; }
     [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
 
     ProjectDraft draft = new();
+    string Name => char.ToUpperInvariant(Kind[0]) + Kind[1..];
 
     // Read once: a refresh of the page behind must not replace what the person is typing.
     protected override void OnInitialized() => draft = ProjectDraft.From(Project, Date);
