@@ -23,6 +23,30 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The Blazor version, next to the Next.js app and on the same data. It starts only when named or with --profile blazor.
+  # The Next.js app creates and updates the database tables, so start that one first.
+  blazor:
+    profiles: ["blazor"]
+    build: ./blazor
+    image: it-dashboard-blazor:local
+    environment:
+      ConnectionStrings__Dashboard: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password='${POSTGRES_PASSWORD}';GSS Encryption Mode=Disable
+      UPLOAD_DIR: /app/uploads
+      DASHBOARD_SESSION_SECRET: ${DASHBOARD_SESSION_SECRET}
+      DASHBOARD_COOKIE_SECURE: ${DASHBOARD_COOKIE_SECURE:-true}
+      # Behind a proxy that ends HTTPS, take the address and protocol from its headers.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    ports:
+      - "${BLAZOR_PORT:-3001}:8080"
+    volumes:
+      - dashboard_uploads:/app/uploads
+      # Keeps open sign-in forms valid when the container is replaced.
+      - blazor_keys:/home/dashboard/.aspnet/DataProtection-Keys
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   db:
     image: postgres:17-alpine
     environment:
@@ -41,3 +65,4 @@ services:
 volumes:
   dashboard_data:
   dashboard_uploads:
+  blazor_keys:

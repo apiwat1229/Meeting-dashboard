@@ -45,6 +45,25 @@ docker compose --env-file .env.production exec -T db sh -lc 'pg_dump -U "$POSTGR
 
 ระบบจะบังคับเข้าสู่ระบบก่อนดู Dashboard และตรวจสิทธิ์ซ้ำใน Server Actions และ Route Handlers ด้วย Session cookie มีอายุ 12 ชั่วโมง และใช้ `HttpOnly`, `SameSite=Lax` และ `Secure` เมื่อเปิดผ่าน HTTPS หากตั้ง `DASHBOARD_COOKIE_SECURE=false` จะอนุญาตคุกกี้ผ่าน HTTP ซึ่งควรใช้เฉพาะ staging ที่จำกัดอยู่บน loopback เท่านั้น
 
+## เวอร์ชัน Blazor
+
+โฟลเดอร์ `blazor` เป็นแอปเดียวกันที่เขียนด้วย ASP.NET Core และ Blazor ใช้ฐานข้อมูล ไฟล์อัปโหลด และบัญชีผู้ใช้ชุดเดียวกับเวอร์ชัน Next.js จึงเปิดคู่กันได้ รันในเครื่องด้วย .NET 10 ขึ้นไป หลังเปิดฐานข้อมูลพัฒนาแล้ว:
+
+```sh
+dotnet run --project blazor --launch-profile http
+```
+
+บน Docker Server service `blazor` จะไม่เริ่มเองเมื่อสั่ง `docker compose up` ตามปกติ สำรองฐานข้อมูลก่อนเปิดครั้งแรก เพราะแอปเขียนฐานข้อมูลทันทีที่เริ่ม (คัดลอกรายงานขึ้นวันใหม่) แล้วรัน:
+
+```sh
+docker compose --env-file .env.production up -d --build --no-deps blazor
+```
+
+- แอปเปิดที่พอร์ต `BLAZOR_PORT` (ค่าเริ่มต้น 3001) และใช้ค่าอื่นใน `.env.production` ร่วมกับเวอร์ชัน Next.js
+- Reverse proxy ต้องรองรับ WebSocket เพราะทุกปุ่มทำงานผ่านการเชื่อมต่อนี้
+- แอปนี้ไม่รัน migration เวอร์ชัน Next.js ยังเป็นตัวสร้างและแก้โครงสร้างฐานข้อมูล จึงต้องเปิดก่อนในการติดตั้งใหม่
+- หยุดเวอร์ชันนี้โดยไม่กระทบเวอร์ชัน Next.js ด้วย `docker compose --env-file .env.production stop blazor`
+
 ## หน้าภาพรวมรายเดือนของ CSR & GA
 
 เปิดจากปุ่ม Monthly overview ในหน้ารายวันของแผนก `CSR-GA` ข้อมูลกรอกและแก้ได้ในหน้านั้น หากต้องการนำเข้าข้อมูลจากรายงาน Excel ปี 2026 ให้รัน migration และสร้างแผนก `CSR-GA` ก่อน คัดลอกไฟล์ข้อมูล JSON ไปไว้ใน container แล้วรันสคริปต์ครั้งเดียว ไฟล์ข้อมูลมีรายละเอียดภายใน จึงไม่เก็บใน Git สคริปต์จะไม่นำเข้าหากหน้ารายเดือนมีข้อมูลอยู่แล้ว
@@ -65,6 +84,7 @@ src/
   db/                        Drizzle schema และ connection pool รวมผู้ใช้และแผนก
   lib/                       data access, validation และ design tokens
 db/migrations/               SQL migrations ที่เพิ่มตามลำดับ
+blazor/                      เวอร์ชัน Blazor พร้อม Dockerfile ของตัวเอง
 scripts/                     migrations, ข้อมูลพัฒนา และ bootstrap ผู้ดูแล
 Dockerfile                   Development และ production image
 compose.dev.yaml              สภาพแวดล้อมพัฒนาพร้อม hot reload

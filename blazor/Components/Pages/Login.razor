@@ -6,10 +6,17 @@
 <PageTitle>Sign in - Daily status</PageTitle>
 
 <main class="login">
-    <header class="login-band">
-        <p>@DailyReportReader.Today.ToString("dddd d MMMM yyyy")</p>
+    <section class="login-day">
         <h1>Daily status and operations</h1>
-    </header>
+        <p class="login-date"><strong>@today.Day</strong> <span>@today.ToString("dddd") <span>@today.ToString("MMMM yyyy")</span></span></p>
+        <ol class="login-week" aria-hidden="true">
+            @for (var i = 0; i < 7; i++)
+            {
+                var day = monday.AddDays(i);
+                <li class="@(day == today ? "is-today" : null)">@day.ToString("ddd")<b>@day.Day</b></li>
+            }
+        </ol>
+    </section>
     <form class="login-form" method="post" @formname="login" @onsubmit="SignInAsync" data-enhance="false">
         <AntiforgeryToken />
         <h2>Sign in</h2>
@@ -20,9 +27,11 @@
         <label for="username">Username</label>
         <input id="username" name="Username" value="@Username" autocomplete="username" required autofocus />
         <label for="password">Password</label>
-        <input id="password" name="Password" type="password" autocomplete="current-password" required />
+        <div class="login-password">
+            <input id="password" name="Password" type="password" autocomplete="current-password" required />
+            <button type="button" aria-label="Show password" onclick="dashboard.togglePassword(this)">Show</button>
+        </div>
         <button type="submit">Sign in</button>
-        <p class="login-help">Administrators sign in here too.</p>
     </form>
 </main>
 
@@ -31,6 +40,8 @@
     [SupplyParameterFromForm(FormName = "login")] string? Username { get; set; }
     [SupplyParameterFromForm(FormName = "login")] string? Password { get; set; }
     bool failed;
+    readonly DateOnly today = DailyReportReader.Today;
+    DateOnly monday => today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
 
     async Task SignInAsync()
     {
