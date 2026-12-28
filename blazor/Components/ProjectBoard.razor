@@ -50,9 +50,8 @@
                                 @if (TimeUsed(project) is { } time) { <p class="sr-only">@time.ToString("0")% of the time used</p> }
                                 <ul class="dates">
                                     <li>
-                                        <span>Overall</span>
-                                        @if (project.EarlierFinishes.Count > 0) { <em title="@($"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}")">Moved @(project.EarlierFinishes.Count == 1 ? "once" : $"{project.EarlierFinishes.Count} times")</em> }
                                         <strong>@Range(project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
+                                        @if (project.EarlierFinishes.Count > 0) { <em title="@($"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}")">Moved @(project.EarlierFinishes.Count == 1 ? "once" : $"{project.EarlierFinishes.Count} times")</em> }
                                     </li>
                                     @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@Range(project.Row.StartDate, project.Row.EndDate)</strong></li> }
                                 </ul>
