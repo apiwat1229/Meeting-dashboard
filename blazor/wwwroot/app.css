@@ -25,17 +25,28 @@ button:disabled { cursor: default; opacity: .45; }
 .bad { color: var(--bad); --soft: var(--bad-soft); }
 
 /* Sign in */
-.login { min-height: 100dvh; display: grid; grid-template-columns: 1.25fr 1fr; }
-.login-band { background: var(--navy); color: #fff; padding: clamp(2rem, 6vw, 6rem); display: flex; flex-direction: column; justify-content: flex-end; gap: .75rem; }
-.login-band h1 { font-size: clamp(2.2rem, 4.6vw, 5rem); line-height: 1.08; font-weight: 650; letter-spacing: -.02em; max-width: 15ch; text-wrap: balance; }
-.login-band p { color: #b9cbe0; font-size: 1.1rem; }
-.login-form { align-self: center; width: min(100% - 3rem, 25rem); margin-inline: clamp(1.5rem, 5vw, 6rem); display: grid; }
+.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 36%); }
+.login-day { display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; padding: clamp(2rem, 6vh, 5rem) clamp(2rem, 4.5vw, 6rem); }
+.login-day h1 { font-size: 1.25rem; font-weight: 650; }
+.login-date { display: flex; align-items: flex-end; gap: 2vw; }
+.login-date strong { font-size: min(26vw, 48vh); line-height: .74; font-weight: 750; letter-spacing: -.06em; color: var(--navy); }
+.login-date > span { font-size: clamp(1.4rem, 2.5vw, 4rem); line-height: 1.2; font-weight: 600; }
+.login-date > span > span { display: block; color: var(--muted); font-weight: 400; }
+.login-week { display: grid; grid-template-columns: repeat(7, 1fr); max-width: 42rem; border-top: 1px solid #b8c7d8; }
+.login-week li { padding-top: .7rem; color: var(--muted); }
+.login-week b { display: block; font-size: 1.35rem; font-weight: 600; color: var(--ink); }
+.login-week .is-today { margin-top: -2.5px; border-top: 4px solid var(--blue); color: var(--blue); font-weight: 600; }
+.login-form { display: grid; align-content: center; justify-content: center; grid-template-columns: min(100% - 3rem, 25rem); padding-block: 2rem; background: var(--navy); color: #fff; }
 .login-form h2 { font-size: 1.6rem; font-weight: 650; margin-bottom: 1.25rem; }
 .login-form label { font-weight: 600; margin-bottom: .35rem; }
-.login-form input { height: 3.1rem; padding: 0 .9rem; margin-bottom: 1.15rem; border: 1px solid #8fa3ba; border-radius: 6px; background: #fff; }
-.login-form button { height: 3.1rem; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 650; }
-.login-form button:hover { background: var(--navy); }
-.login-help { margin-top: 1rem; color: var(--muted); font-size: .9rem; }
+.login-form input { width: 100%; height: 3.1rem; padding: 0 .9rem; margin-bottom: 1.15rem; border: 0; border-radius: 6px; background: #fff; color: var(--ink); }
+.login-form [type=submit] { height: 3.1rem; border: 0; border-radius: 6px; background: #f5ad36; color: var(--navy); font-weight: 650; }
+.login-form [type=submit]:hover { background: #ffc35c; }
+.login-form [type=submit]:focus-visible { outline-color: #fff; }
+.login-password { position: relative; }
+.login-password input { padding-right: 4.5rem; }
+.login-password button { position: absolute; top: .4rem; right: .4rem; height: 2.3rem; padding: 0 .6rem; border: 0; border-radius: 4px; background: none; color: var(--blue); font-weight: 600; }
+.login-password button:hover { background: var(--canvas); }
 .login-error { background: var(--bad-soft); color: var(--bad); padding: .75rem .9rem; border-radius: 6px; margin-bottom: 1.15rem; }
 
 /* Header */
@@ -318,9 +329,11 @@ button.cell:is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--navy); 
 .camera-counts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
-  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login-band { padding: 2rem 1.5rem; }
-  .login-form { align-self: start; margin-block: 2rem; margin-inline: auto; }
+  .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .login-day { gap: 1.25rem; padding: 1.5rem; }
+  .login-date { gap: 1rem; }
+  .login-date strong { font-size: 6.5rem; }
+  .login-form { align-content: start; }
   .band, .band.two, .patrols { grid-template-columns: minmax(0, 1fr); }
   .lines time { flex-basis: 4.5rem; }
   .finding-types div { grid-template-columns: 9.5rem minmax(0, 1fr); }

@@ -16,7 +16,17 @@
 <body>
     <Routes />
     <ReconnectModal />
-    <script>window.dashboard = { openDialog: (dialog) => dialog.showModal(), closeDialog: (dialog) => dialog.close() };</script>
+    <script>
+        window.dashboard = {
+            openDialog: (dialog) => dialog.showModal(), closeDialog: (dialog) => dialog.close(),
+            togglePassword: (button) => {
+                const input = button.previousElementSibling, show = input.type === "password";
+                input.type = show ? "text" : "password";
+                button.textContent = show ? "Hide" : "Show";
+                button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            },
+        };
+    </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
