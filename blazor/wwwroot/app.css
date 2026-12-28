@@ -56,19 +56,19 @@ button:disabled { cursor: default; opacity: .45; }
 .page h2 { font-size: 1.2rem; font-weight: 650; }
 .page h2 span { color: var(--blue); }
 
-/* 1. Projects on one time scale */
+/* 1. Projects */
 .projects { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .projects-head { padding: .9rem 1.25rem .35rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1rem; }
 .projects-head p { color: var(--muted); }
 .projects-head .key { margin-left: auto; font-size: .9rem; display: flex; align-items: center; gap: .5rem; }
-.key .moved { position: static; translate: none; height: 1.05rem; }
+.work-key { width: 1.6rem; height: .7rem; border-radius: 3px; background: #8fa3ba; }
+.day-key { width: 3px; height: 1.05rem; margin-left: .6rem; background: var(--navy); }
 .projects > .nothing { padding: 0 1.25rem 1.25rem; }
 .scroll { overflow-x: auto; position: relative; }
 .projects table { width: 100%; min-width: 68rem; border-collapse: collapse; table-layout: fixed; }
-.projects th, .projects td { text-align: left; vertical-align: top; padding: .85rem 1.25rem; }
-.projects th:nth-child(1) { width: 18%; }
-.projects th:nth-child(4) { width: 33%; }
-.projects th:nth-child(5) { width: 11%; }
+.projects th, .projects td { text-align: left; vertical-align: top; padding: .65rem 1.25rem; }
+.projects th:nth-child(1) { width: 20%; }
+.projects th:nth-child(4) { width: 30%; }
 .projects thead th { padding-block: .35rem; color: var(--muted); font-size: .9rem; font-weight: 600; vertical-align: bottom; }
 .projects tbody tr:not(.subtasks) { border-top: 1px solid var(--line); }
 .name { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
@@ -88,29 +88,27 @@ button:disabled { cursor: default; opacity: .45; }
 .is-attention .plan { --tone: #e39a1f; }
 .is-delayed .plan { --tone: #d93f42; }
 .is-complete .plan { --tone: #3a7fd0; }
-.axis, .track { position: relative; display: block; }
-.axis { height: 2.85rem; }
-.axis i { position: absolute; font-style: normal; font-weight: 400; padding-left: .3rem; }
-.axis b { position: absolute; bottom: -.1rem; white-space: nowrap; translate: -100% 0; background: var(--navy); color: #fff; font-weight: 600; font-size: .8rem; padding: 0 .45rem; border-radius: 4px 4px 0 4px; }
-.track { height: 1.35rem; }
-.month { position: absolute; inset-block: -.85rem -.2rem; width: 1px; background: #e6edf5; }
-.bar-plan { position: absolute; top: .3rem; height: .75rem; background: var(--tone); border-radius: 3px; }
-.moved { position: absolute; top: .02rem; height: 1.3rem; width: 5px; translate: -2px 0; background: #fff; border: 1.5px solid var(--navy); border-radius: 2px; }
-.now { position: absolute; inset-block: -.85rem -.2rem; width: 2px; background: var(--navy); }
-.plan p { margin-top: .35rem; display: flex; flex-wrap: wrap; gap: 0 .9rem; align-items: baseline; }
-.earlier { color: var(--muted); text-decoration: line-through; }
+.plan p { display: flex; flex-wrap: wrap; gap: 0 .7rem; align-items: baseline; }
+.plan p:first-child strong { font-size: 1.45rem; line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* The fill is the work done and the line is the report's day. A fill that ends before the line is behind its time. */
+.progress { position: relative; height: .7rem; margin-top: .35rem; border-radius: 3px; background: #dfe7f0; }
+.progress i { display: block; height: 100%; border-radius: 3px; background: var(--tone); }
+.progress b { position: absolute; inset-block: -.25rem; width: 3px; translate: -1.5px 0; background: var(--navy); }
+.dates { margin-top: .4rem; font-size: .9rem; color: var(--muted); }
+.dates li { display: flex; gap: .8rem; }
+.dates li > :last-child { margin-left: auto; white-space: nowrap; }
+.dates strong, .dates li:first-child > span { color: var(--ink); font-weight: 600; }
+.dates .task { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dates .is-late > :last-child { color: var(--bad); }
 .left { margin-left: auto; font-weight: 600; color: var(--muted); }
 .left.is-soon { color: var(--warn); }
 .left.is-late { color: var(--bad); }
 
-.projects .done { text-align: right; }
-td.done strong { display: block; font-size: 1.75rem; line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; }
 .state { font-size: .92rem; font-weight: 600; color: var(--good); }
 .is-rescheduled .state { color: var(--moved); }
 .is-attention .state { color: var(--warn); }
 .is-delayed .state { color: var(--bad); }
 .is-complete .state { color: var(--blue); }
-td.done small { display: block; color: var(--muted); }
 
 .subtasks td { padding-top: 0; }
 .subtasks ul { background: var(--canvas); border-radius: 6px; padding: .4rem 1rem; }
@@ -335,7 +333,6 @@ button.cell:is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--navy); 
   .projects .was::before { content: "Yesterday"; font-weight: 600; }
   .projects .was + td::before { content: "Today"; font-weight: 600; }
   .projects .plan { padding-top: .8rem; }
-  .projects td.done { text-align: left; display: flex; gap: .75rem; align-items: baseline; }
   .editor-body { padding-inline: 1rem; }
   .stage { height: 42dvh; }
   .meeting-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.1rem; }

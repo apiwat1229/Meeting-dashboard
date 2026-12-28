@@ -49,7 +49,7 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
             join project in db.Projects on change.ProjectId equals project.Id
             where change.DepartmentId == departmentId && change.ReportDate <= date && (change.Field == "startDate" || change.Field == "endDate")
             orderby change.ReportDate, change.ChangedAt, change.Id
-            select new { project.SeriesId, change.Field, change.OldValue, change.NewValue }).ToListAsync();
+            select new { project.SeriesId, change.ReportDate, change.Field, change.OldValue, change.NewValue }).ToListAsync();
         var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
         var media = await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).OrderBy(m => m.Id).ToListAsync();
         var photos = Photos(media, activities);
@@ -74,9 +74,10 @@ public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
                 : project.Status == ProjectState.Delay && !rescheduled ? ScheduleState.Delayed
                 : project.Status == ProjectState.Attention ? ScheduleState.Attention
                 : rescheduled ? ScheduleState.Rescheduled : ScheduleState.OnSchedule;
-            var earlier = own.Where(c => c.Field == "endDate" && c.OldValue is not null)
-                .Select(c => DateOnly.ParseExact(c.OldValue!, "yyyy-MM-dd", CultureInfo.InvariantCulture))
-                .Where(end => end != project.EndDate).ToList();
+            // One move a day at most, from the first value to the last, so corrections made minutes later do not count.
+            var earlier = own.Where(c => c.Field == "endDate").GroupBy(c => c.ReportDate)
+                .Where(day => day.First().OldValue is not null && day.First().OldValue != day.Last().NewValue)
+                .Select(day => DateOnly.ParseExact(day.First().OldValue!, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
             return new ProjectView(project, state, complete ? 100 : project.Progress, earlier, tasks.Where(t => t.ProjectId == project.Id).ToList());
         }).ToList();
 

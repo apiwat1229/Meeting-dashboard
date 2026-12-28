@@ -2,7 +2,7 @@
     <div class="projects-head">
         <h2 id="projects-title"><span>@Number.</span> @Title</h2>
         <p>@(Projects.Count == 0 ? "" : Summary)</p>
-        @if (Projects.Any(p => p.EarlierFinishes.Count > 0)) { <p class="key"><i class="moved"></i>Earlier finish dates</p> }
+        @if (Projects.Any(p => TimeUsed(p) is not null)) { <p class="key"><i class="work-key"></i>Work done<i class="day-key"></i>@(Date == DailyReportReader.Today ? "Today" : Date.ToString("d MMM"))</p> }
         @if (CanEdit) { <button type="button" class="add" @onclick="() => OnEdit.InvokeAsync(null)">Add @Kind</button> }
     </div>
     @if (Projects.Count == 0)
@@ -18,14 +18,7 @@
                         <th scope="col">@(char.ToUpperInvariant(Kind[0]) + Kind[1..])</th>
                         <th scope="col">Yesterday</th>
                         <th scope="col">Today</th>
-                        <th scope="col" class="plan">
-                            <span class="sr-only">Schedule</span>
-                            <span class="axis" aria-hidden="true">
-                                @foreach (var month in Months) { <i style="left:@At(month)">@month.ToString("MMM")</i> }
-                                @if (Date <= last) { <b style="left:@At(Date)">@(Date == DailyReportReader.Today ? "Today" : Date.ToString("d MMM"))</b> }
-                            </span>
-                        </th>
-                        <th scope="col" class="done">Progress</th>
+                        <th scope="col">Progress and dates</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -45,34 +38,37 @@
                             <td class="was">@Work(project, project.Row.Yesterday)</td>
                             <td>@Work(project, project.Row.Today)</td>
                             <td class="plan">
-                                <div class="track">
-                                    @foreach (var month in Months) { <i class="month" style="left:@At(month)"></i> }
-                                    @if (project.Row is { StartDate: { } start, EndDate: { } end })
-                                    {
-                                        <span class="bar-plan" style="left:@At(start);width:@Percent(Position(end) - Position(start))"></span>
-                                        @foreach (var earlier in project.EarlierFinishes.Distinct().Where(e => e >= first && e <= last))
-                                        {
-                                            <i class="moved" style="left:@At(earlier)" title="Planned finish was @earlier.ToString("d MMM yyyy")"></i>
-                                        }
-                                    }
-                                    @if (Date <= last) { <b class="now" style="left:@At(Date)"></b> }
-                                </div>
                                 <p>
-                                    <span>@(project.Row.StartDate?.ToString("d MMM") ?? "No start") to <strong>@(project.Row.EndDate?.ToString("d MMM yyyy") ?? "no finish date")</strong></span>
-                                    @if (project.EarlierFinishes.Count > 0) { <span class="earlier">was @project.EarlierFinishes[^1].ToString("d MMM")</span> }
+                                    <strong>@project.Progress%</strong>
+                                    <span class="state">@StateName(project.State)</span>
                                     @if (project.State != ScheduleState.Complete && project.Row.EndDate is { } due) { <span class="left @LeftTone(due)">@Left(due)</span> }
                                 </p>
-                            </td>
-                            <td class="done">
-                                <strong>@project.Progress%</strong>
-                                <span class="state">@StateName(project.State)</span>
-                                @if (project.Row.OverallEndDate is { } overall) { <small>Finish @overall.ToString("d MMM yyyy")</small> }
+                                <div class="progress" aria-hidden="true" title="@(TimeUsed(project) is { } percent ? $"{project.Progress}% of the work done, {percent:0}% of the time used" : null)">
+                                    <i style="width:@Percent(project.Progress)"></i>
+                                    @if (TimeUsed(project) is { } used) { <b style="left:@Percent(used)"></b> }
+                                </div>
+                                @if (TimeUsed(project) is { } time) { <p class="sr-only">@time.ToString("0")% of the time used</p> }
+                                <ul class="dates">
+                                    <li>
+                                        <span>Overall</span>
+                                        @if (project.EarlierFinishes.Count > 0) { <em title="@($"Earlier finish dates: {string.Join(", ", project.EarlierFinishes.Select(Day))}")">Moved @(project.EarlierFinishes.Count == 1 ? "once" : $"{project.EarlierFinishes.Count} times")</em> }
+                                        <strong>@Range(project.Row.StartDate, project.Row.OverallEndDate ?? project.Row.EndDate)</strong>
+                                    </li>
+                                    @if (project.Row.OverallEndDate is { } overall && overall != project.Row.EndDate) { <li><span>Current plan</span><strong>@Range(project.Row.StartDate, project.Row.EndDate)</strong></li> }
+                                    @if (project.State != ScheduleState.Complete)
+                                    {
+                                        @foreach (var task in project.Tasks.Where(t => t.Status == TaskState.InProgress))
+                                        {
+                                            <li class="@(task.EndDate < Date ? "is-late" : null)"><span class="task" title="@task.Title">@task.Title</span><span>@Range(task.StartDate, task.EndDate)@(task.EndDate < Date ? ", overdue" : "")</span></li>
+                                        }
+                                    }
+                                </ul>
                             </td>
                         </tr>
                         @if (open)
                         {
                             <tr class="subtasks">
-                                <td colspan="5">
+                                <td colspan="4">
                                     @if (project.Tasks.Count == 0) { <p class="nothing">No subtasks yet.</p> }
                                     <ul>
                                         @foreach (var task in project.Tasks)
@@ -103,25 +99,18 @@
     [Parameter] public EventCallback<ProjectView?> OnEdit { get; set; }
 
     readonly HashSet<int> opened = [];
-    DateOnly first, last;
-    List<DateOnly> Months = [];
 
-    // One time scale for every project, in whole months, so the bars can be compared.
-    protected override void OnParametersSet()
-    {
-        var starts = Projects.Select(p => p.Row.StartDate).OfType<DateOnly>().Append(Date).Min();
-        var ends = Projects.Select(p => p.Row.EndDate).OfType<DateOnly>().Append(Date).Max();
-        // A year is the most that stays readable in this column.
-        if (starts < ends.AddMonths(-11)) starts = ends.AddMonths(-11);
-        first = new DateOnly(starts.Year, starts.Month, 1);
-        last = new DateOnly(ends.Year, ends.Month, 1).AddMonths(1).AddDays(-1);
-        Months = [];
-        for (var month = first; month <= last; month = month.AddMonths(1)) Months.Add(month);
-    }
+    /// <summary>How much of the planned time has passed on this report’s day, in percent. Null without both dates, or when the work is finished.</summary>
+    double? TimeUsed(ProjectView project) => project is { State: not ScheduleState.Complete, Row: { StartDate: { } start, EndDate: { } end } }
+        ? end > start ? Math.Clamp((Date.DayNumber - start.DayNumber) * 100.0 / (end.DayNumber - start.DayNumber), 0, 100) : Date < start ? 0 : 100
+        : null;
 
-    double Position(DateOnly day) => Math.Clamp((day.DayNumber - first.DayNumber) * 100.0 / (last.DayNumber - first.DayNumber), 0, 100);
     static string Percent(double value) => FormattableString.Invariant($"{value:0.##}%");
-    string At(DateOnly day) => Percent(Position(day));
+    string Range(DateOnly? start, DateOnly? end) => (start, end) switch
+    {
+        ({ } from, { } to) => $"{Day(from)} to {Day(to)}", ({ } from, null) => $"From {Day(from)}", (null, { } to) => $"Due {Day(to)}", _ => "No dates",
+    };
+    string Day(DateOnly day) => day.ToString(day.Year == Date.Year ? "d MMM" : "d MMM yyyy");
     void Toggle(int id) { if (!opened.Remove(id)) opened.Add(id); }
 
     string Summary
