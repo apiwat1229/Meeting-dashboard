@@ -8,3 +8,4 @@ uploads
 !.env.production.example
 npm-debug.log*
 README.md
+blazor
