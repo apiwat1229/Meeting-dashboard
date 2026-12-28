@@ -1,0 +1,25 @@
+@typeparam T
+@* A few choices side by side, for when a list would hide them *@
+<fieldset class="segments @Class" disabled="@Disabled">
+    <legend class="@(HideLabel ? "sr-only" : null)">@Label</legend>
+    <div>
+        @foreach (var (value, text, tone) in Options)
+        {
+            <label class="@tone"><input type="radio" name="@name" checked="@Equals(value, Value)" @onchange="() => ValueChanged.InvokeAsync(value)" /><span>@text</span></label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>For when the page already shows the label. Screen readers still read it.</summary>
+    [Parameter] public bool HideLabel { get; set; }
+    /// <summary>Each choice with its name, and the colour it has when chosen: good, warn, bad or null.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(T Value, string Name, string? Tone)> Options { get; set; } = [];
+    [Parameter, EditorRequired] public T Value { get; set; } = default!;
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    readonly string name = $"choice-{Guid.NewGuid():N}";
+}

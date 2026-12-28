@@ -53,13 +53,7 @@
             @if (Activity is not null)
             {
                 <div class="phase">
-                    <fieldset>
-                        <legend>Add photos as</legend>
-                        @foreach (var (value, name) in Phases)
-                        {
-                            <label class="check"><input type="radio" name="phase" checked="@(phase == value)" disabled="@(status is not null)" @onchange="() => Choose(value)" />@name</label>
-                        }
-                    </fieldset>
+                    <Segments Label="Add photos as" Options="Phases" Value="phase" ValueChanged="(string? value) => Choose(value)" Disabled="@(status is not null)" />
                     @if (phase is not null)
                     {
                         <label>Reason for the @phase.ToLowerInvariant() photos<input @key="phase" maxlength="@PhotoPhase.MaxReason" placeholder="Needed before you can add photos" disabled="@(status is not null)" value="@Reason" @oninput="e => reasons[phase] = (string?)e.Value ?? string.Empty" /></label>
@@ -73,6 +67,7 @@
             <label class="primary @(CanAdd ? null : "is-busy")">Add @(phase is null ? "" : phase.ToLowerInvariant() + " ")photos<InputFile multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled="@(!CanAdd)" OnChange="Add" /></label>
         }
     </footer>
+    <button type="button" class="icon close" title="Close" aria-label="Close" @onclick="CloseDialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg></button>
 </dialog>
 
 @code {
@@ -99,7 +94,7 @@
     string? status;
     readonly List<string> problems = [];
 
-    static readonly (string? Value, string Name)[] Phases = [(null, "Activity"), (PhotoPhase.Before, "Before"), (PhotoPhase.After, "After")];
+    static readonly (string?, string, string?)[] Phases = [(null, "Activity", null), (PhotoPhase.Before, "Before", null), (PhotoPhase.After, "After", null)];
     /// <summary>What new photos are added as. Null for normal activity photos.</summary>
     string? phase;
     Dictionary<string, string> reasons = [], saved = [];

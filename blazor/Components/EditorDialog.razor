@@ -1,13 +1,14 @@
 @using System.Security.Claims
 @inject IJSRuntime JS
 
-<dialog class="editor @(Narrow ? "narrow" : null)" @ref="dialog" aria-labelledby="editor-title" @onclose="Closed">
+<dialog class="editor @(Narrow ? "narrow" : Side is not null ? "sided" : null)" @ref="dialog" aria-labelledby="editor-title" @onclose="Closed">
     <form @onsubmit="() => Run(Save, SavedMessage)">
         <header>
             <h2 id="editor-title">@Title</h2>
             @if (Date is { } date && date != DailyReportReader.Today) { <p>This changes the report for @date.ToString("dddd d MMMM yyyy") only. Later days stay as they are.</p> }
         </header>
-        <div class="editor-body">@ChildContent</div>
+        @if (Side is null) { <div class="editor-body">@ChildContent</div> }
+        else { <div class="editor-columns"><div class="editor-body">@ChildContent</div><div class="editor-side">@Side</div></div> }
         <footer>
             @if (error is not null) { <p class="login-error" role="alert">@error</p> }
             @if (confirming)
@@ -24,6 +25,8 @@
                 <button type="submit" class="primary" disabled="@busy">@SaveLabel</button>
             }
         </footer>
+        @* Last, so the dialog opens with the cursor in the first field *@
+        <button type="button" class="icon close" title="Close without saving" aria-label="Close without saving" @onclick="CloseDialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg></button>
     </form>
 </dialog>
 
@@ -36,6 +39,8 @@
     /// <summary>Called with a message after a change, or with null when the person cancels.</summary>
     [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+    /// <summary>A second column for the facts about the whole item, next to a long list.</summary>
+    [Parameter] public RenderFragment? Side { get; set; }
     /// <summary>The day this form changes, or null when the change is not for one day.</summary>
     [Parameter] public DateOnly? Date { get; set; }
     [Parameter] public bool Narrow { get; set; }

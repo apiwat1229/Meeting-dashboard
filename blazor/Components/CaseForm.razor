@@ -7,7 +7,7 @@
         <p class="wide hint">A case shows on every day’s report until you delete it.@(Case is null ? " You can add photos after the case is added." : "")</p>
         <label class="wide">Title<input required maxlength="180" @bind="draft.Title" /></label>
         <label class="half">Meeting date (optional)<input type="date" @bind="draft.MeetingDate" /></label>
-        <label class="half">Status<select @bind="draft.Status">@foreach (var status in CaseStatus.All) { <option value="@status.Value">@status.Name</option> }</select></label>
+        <Segments Class="half" Label="Status" Options="CaseStatus.All" @bind-Value="draft.Status" />
         <label class="wide">Details<textarea rows="5" maxlength="4000" @bind="draft.Detail"></textarea></label>
     </ChildContent>
 </EditorDialog>

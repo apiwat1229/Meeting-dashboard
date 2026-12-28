@@ -4,11 +4,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeetingDashboard.Data;
 
-public class TaskDraft
+/// <summary>Something that can be listed under Yesterday and Today: a subtask, or other work.</summary>
+public class WorkDraft
+{
+    public string Title { get; set; } = "";
+}
+
+public class TaskDraft : WorkDraft
 {
     public int? Id { get; init; }
-    public string SavedTitle { get; init; } = "";
-    public string Title { get; set; } = "";
     public TaskState Status { get; set; }
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
@@ -26,18 +30,39 @@ public class ProjectDraft
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public DateOnly? OverallEndDate { get; set; }
-    public string Yesterday { get; set; } = "";
-    public string Today { get; set; } = "";
     public List<TaskDraft> Tasks { get; init; } = [];
+    /// <summary>Work under Yesterday or Today that no subtask names.</summary>
+    public List<WorkDraft> Other { get; } = [];
+    // These hold the items themselves, so renaming a subtask renames it here as well.
+    public List<WorkDraft> Yesterday { get; } = [];
+    public List<WorkDraft> Today { get; } = [];
     public HashSet<int> RemovedTaskIds { get; } = [];
 
-    public static ProjectDraft From(ProjectView? project, DateOnly date) => project is null ? new() { StartDate = date } : new()
+    public static ProjectDraft From(ProjectView? project, DateOnly date)
     {
-        Id = project.Row.Id, Name = project.Row.Name, Status = project.Row.Status == ProjectState.Finish ? ProjectState.Finish : ProjectState.OnTrack, Progress = project.Row.Progress,
-        Priority = project.Row.Priority ?? "", StartDate = project.Row.StartDate, EndDate = project.Row.EndDate, OverallEndDate = project.Row.OverallEndDate,
-        Yesterday = project.Row.Yesterday, Today = project.Row.Today,
-        Tasks = project.Tasks.Select(t => new TaskDraft { Id = t.Id, SavedTitle = t.Title, Title = t.Title, Status = t.Status, StartDate = t.StartDate, EndDate = t.EndDate }).ToList(),
-    };
+        if (project is null) return new() { StartDate = date };
+        var draft = new ProjectDraft
+        {
+            Id = project.Row.Id, Name = project.Row.Name, Status = project.Row.Status == ProjectState.Finish ? ProjectState.Finish : ProjectState.OnTrack, Progress = project.Row.Progress,
+            Priority = project.Row.Priority ?? "", StartDate = project.Row.StartDate, EndDate = project.Row.EndDate, OverallEndDate = project.Row.OverallEndDate,
+            // Unfinished work first, because that is what people come to change.
+            Tasks = project.Tasks.OrderBy(t => t.Status == TaskState.Done).Select(t => new TaskDraft { Id = t.Id, Title = t.Title, Status = t.Status, StartDate = t.StartDate, EndDate = t.EndDate }).ToList(),
+        };
+        draft.Read(project.Row.Yesterday, draft.Yesterday);
+        draft.Read(project.Row.Today, draft.Today);
+        return draft;
+    }
+
+    // The report stores one line of text for each item. A line that is not a subtask’s name is other work.
+    void Read(string text, List<WorkDraft> items)
+    {
+        foreach (var line in DailyReportReader.Lines(text))
+        {
+            var item = Tasks.Concat(Other).FirstOrDefault(t => string.Equals(t.Title.Trim(), line, StringComparison.OrdinalIgnoreCase));
+            if (item is null) Other.Add(item = new() { Title = line });
+            if (!items.Contains(item)) items.Add(item);
+        }
+    }
 
     /// <summary>The first problem to show the person, with the same limits as src/app/board-actions.ts.</summary>
     public string? Problem()
@@ -53,18 +78,15 @@ public class ProjectDraft
             if (task.Title.Trim().Length is < 2 or > 220) return "Enter a name of 2 to 220 characters for every subtask, or remove the empty ones.";
             if (task.StartDate > task.EndDate) return $"The due date of “{task.Title.Trim()}” must be on or after its start.";
         }
+        if (Other.Find(o => o.Title.Trim() != "" && !Yesterday.Contains(o) && !Today.Contains(o)) is { } unused) return $"Choose Yesterday or Today for “{unused.Title.Trim()}”, or remove it.";
         var dates = Tasks.SelectMany(t => new[] { t.StartDate, t.EndDate }).Concat([StartDate, EndDate, OverallEndDate]);
         if (dates.Any(d => d is { Year: < 2000 or > 2100 })) return "Check the years. Use years such as 2026, not 2569.";
         if (WorkText(Yesterday).Length > 2000 || WorkText(Today).Length > 2000) return "Yesterday or Today has too much text.";
         return null;
     }
 
-    /// <summary>Yesterday and Today store subtask names, so renaming a subtask renames it there as well.</summary>
-    public string WorkText(string text)
-    {
-        var renamed = Tasks.Where(t => t.Id is not null).GroupBy(t => t.SavedTitle).ToDictionary(g => g.Key, g => g.First().Title.Trim());
-        return string.Join('\n', DailyReportReader.Lines(text).Select(line => renamed.GetValueOrDefault(line, line)).Distinct());
-    }
+    /// <summary>The text to store for Yesterday or Today, with one item on each line.</summary>
+    public static string WorkText(List<WorkDraft> items) => string.Join('\n', items.Select(i => i.Title.Trim()).Where(t => t != "").Distinct());
 }
 
 /// <summary>Saves projects with the same rules as src/lib/project-history.ts and src/app/board-actions.ts. Each method returns an error to show, or null.</summary>
@@ -97,7 +119,7 @@ public class ProjectWriter(IDbContextFactory<DashboardDb> factory, ILogger<Proje
         project.Progress = draft.Finished ? 100 : draft.Progress;
         project.Priority = draft.Priority == "" ? null : draft.Priority;
         (project.StartDate, project.EndDate, project.OverallEndDate) = (draft.StartDate, draft.EndDate, draft.OverallEndDate);
-        (project.Yesterday, project.Today) = (draft.WorkText(draft.Yesterday), draft.WorkText(draft.Today));
+        (project.Yesterday, project.Today) = (ProjectDraft.WorkText(draft.Yesterday), ProjectDraft.WorkText(draft.Today));
         project.UpdatedAt = now;
         await db.SaveChangesAsync();
 

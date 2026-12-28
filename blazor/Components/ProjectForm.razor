@@ -4,45 +4,67 @@
               Save="user => Writer.SaveAsync(user, DepartmentId, Date, draft)" Delete="@(draft.Id is { } id ? user => Writer.DeleteAsync(user, DepartmentId, Date, id) : null)" ItemKind="@Kind" OnClosed="OnClosed">
     <DeleteQuestion>Delete <strong>@Project!.Row.Name</strong> and its subtasks from this day’s report? This cannot be undone.</DeleteQuestion>
     <ChildContent>
-        <label class="wide">@Name name<input @bind="draft.Name" required minlength="2" maxlength="140" autofocus /></label>
-        <label>Status
-            <select @bind="draft.Status"><option value="@ProjectState.OnTrack">In progress</option><option value="@ProjectState.Finish">Finished</option></select>
-        </label>
-        <label>Progress (%)
-            @if (draft.Finished) { <input type="number" value="100" disabled /> }
-            else { <input type="number" min="0" max="99" required @bind="draft.Progress" /> }
-        </label>
-        <label>Priority
-            <select @bind="draft.Priority"><option value="">None</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select>
-        </label>
-        <label>Start<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.StartDate" /></label>
-        <label>Finish<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.EndDate" /></label>
-        <label>Overall finish<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.OverallEndDate" /></label>
+        <label class="wide title-field">@Name name<input @bind="draft.Name" required minlength="2" maxlength="140" autofocus /></label>
 
         <fieldset class="wide">
             <legend>Subtasks</legend>
-            @if (draft.Tasks.Count > 0) { <div class="task-row task-names" aria-hidden="true"><span>Name</span><span>Status</span><span>Start</span><span>Due</span></div> }
+            <p class="hint">@(draft.Tasks.Count == 0 ? "No subtasks yet." : "Tick what is done, and choose which ones to show under Yesterday and Today.")</p>
             @foreach (var task in draft.Tasks)
             {
-                <div class="task-row" @key="task">
-                    <input class="task-title" aria-label="Subtask name" placeholder="Subtask name" required minlength="2" maxlength="220" @bind="task.Title" />
-                    <select aria-label="Status of @task.Title" @bind="task.Status">
-                        <option value="@TaskState.Todo">To do</option><option value="@TaskState.InProgress">In progress</option><option value="@TaskState.Done">Done</option>
-                    </select>
-                    <input type="date" aria-label="Start of @task.Title" min="2000-01-01" max="2100-12-31" @bind="task.StartDate" />
-                    <input type="date" aria-label="Due date of @task.Title" min="2000-01-01" max="2100-12-31" @bind="task.EndDate" />
-                    <button type="button" class="icon" title="Remove subtask" aria-label="Remove subtask @task.Title" @onclick="() => Remove(task)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" /></svg></button>
+                var title = task.Title == "" ? "new subtask" : task.Title;
+                <div class="task-row @(task.Status == TaskState.Done ? "is-done" : null)" @key="task">
+                    <input type="checkbox" class="tick" aria-label="Done: @title" checked="@(task.Status == TaskState.Done)" @onchange="e => task.Status = (bool)e.Value! ? TaskState.Done : TaskState.InProgress" />
+                    <LineText Label="Subtask name" Placeholder="Subtask name" Required MinLength="2" MaxLength="220" Focus="@(task == added)" @bind-Value="task.Title" />
+                    @if (task.Status != TaskState.Done)
+                    {
+                        <select aria-label="Status of @title" @bind="task.Status"><option value="@TaskState.Todo">To do</option><option value="@TaskState.InProgress">In progress</option></select>
+                    }
+                    @Days(task, title)
+                    <button type="button" class="date-chip" aria-expanded="@(dated.Contains(task) ? "true" : "false")" aria-label="Dates of @title: @DateText.Range(Date, task.StartDate, task.EndDate)" @onclick="() => { if (!dated.Remove(task)) dated.Add(task); }">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.500 2.500v3M10.500 2.500v3" /></svg>@((task.StartDate ?? task.EndDate) is null ? "Set dates" : DateText.Range(Date, task.StartDate, task.EndDate))
+                    </button>
+                    @RemoveButton($"Remove subtask {title}", () => Remove(task))
+                    @if (dated.Contains(task))
+                    {
+                        <div class="task-dates">
+                            <label>Start<input type="date" min="2000-01-01" max="2100-12-31" @bind="task.StartDate" /></label>
+                            <label>Due<input type="date" min="2000-01-01" max="2100-12-31" @bind="task.EndDate" /></label>
+                        </div>
+                    }
                 </div>
             }
-            <button type="button" class="quiet" @onclick="() => draft.Tasks.Add(new())">Add subtask</button>
+            <button type="button" class="quiet" @onclick="AddTask">Add subtask</button>
         </fieldset>
 
-        @WorkField("Yesterday", draft.Yesterday, text => draft.Yesterday = text)
-        @WorkField("Today", draft.Today, text => draft.Today = text)
+        <fieldset class="wide">
+            <legend>Other work</legend>
+            <p class="hint">Work for Yesterday or Today that is not a subtask.</p>
+            @foreach (var item in draft.Other)
+            {
+                var title = item.Title == "" ? "new work" : item.Title;
+                <div class="task-row other-row" @key="item">
+                    <LineText Label="Other work" Placeholder="Describe the work" MaxLength="2000" Focus="@(item == added)" @bind-Value="item.Title" />
+                    @Days(item, title)
+                    @RemoveButton($"Remove {title}", () => { draft.Other.Remove(item); Forget(item); })
+                </div>
+            }
+            <button type="button" class="quiet" @onclick="AddOther">Add other work</button>
+        </fieldset>
     </ChildContent>
+    <Side>
+        <Segments Label="Status" Options="Statuses" @bind-Value="draft.Status" />
+        <PercentField Value="@(draft.Finished ? 100 : draft.Progress)" ValueChanged="value => draft.Progress = value" Max="99" Disabled="draft.Finished" />
+        <label>Start<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.StartDate" /></label>
+        <label>Finish<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.EndDate" />@if (!draft.Finished && draft.EndDate is { } end) { <span class="days-left @DateText.Tone(Date, end)">@DateText.Left(Date, end)</span> }</label>
+        <label>Overall finish<input type="date" min="2000-01-01" max="2100-12-31" @bind="draft.OverallEndDate" /></label>
+        <Segments Label="Priority" Options="Priorities" @bind-Value="draft.Priority" />
+    </Side>
 </EditorDialog>
 
 @code {
+    static readonly (ProjectState, string, string?)[] Statuses = [(ProjectState.OnTrack, "In progress", null), (ProjectState.Finish, "Finished", "good")];
+    static readonly (string, string, string?)[] Priorities = [("", "None", null), ("LOW", "Low", null), ("MEDIUM", "Medium", "warn"), ("HIGH", "High", "bad")];
+
     [Parameter] public ProjectView? Project { get; set; }
     /// <summary>What this department calls a project.</summary>
     [Parameter] public string Kind { get; set; } = "project";
@@ -51,32 +73,46 @@
     [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
 
     ProjectDraft draft = new();
+    WorkDraft? added;
+    /// <summary>The subtasks whose dates are open for editing.</summary>
+    readonly HashSet<TaskDraft> dated = [];
     string Name => char.ToUpperInvariant(Kind[0]) + Kind[1..];
 
     // Read once: a refresh of the page behind must not replace what the person is typing.
     protected override void OnInitialized() => draft = ProjectDraft.From(Project, Date);
 
+    void AddTask()
+    {
+        var task = new TaskDraft();
+        draft.Tasks.Add(task);
+        dated.Add(task);
+        added = task;
+    }
+
+    void AddOther()
+    {
+        draft.Other.Add(added = new());
+        draft.Today.Add(added);
+    }
+
     void Remove(TaskDraft task)
     {
         draft.Tasks.Remove(task);
         if (task.Id is { } id) draft.RemovedTaskIds.Add(id);
-        draft.Yesterday = Without(draft.Yesterday, task.SavedTitle);
-        draft.Today = Without(draft.Today, task.SavedTitle);
+        Forget(task);
     }
-    static string Without(string text, string line) => string.Join('\n', DailyReportReader.Lines(text).Where(l => l != line));
 
-    // Subtasks that this list does not have yet. Finished ones are only offered for yesterday.
-    List<string> Suggestions(string name, string text) => draft.Tasks.Where(t => t.Status != TaskState.Done || name == "Yesterday")
-        .Select(t => t.Title.Trim()).Where(t => t != "").Except(DailyReportReader.Lines(draft.WorkText(text))).ToList();
+    void Forget(WorkDraft item)
+    {
+        draft.Yesterday.Remove(item);
+        draft.Today.Remove(item);
+    }
 
-    RenderFragment WorkField(string name, string text, Action<string> set) => @<div class="work-field">
-        <label>@name<textarea rows="4" maxlength="2000" value="@text" @onchange="e => set((string?)e.Value ?? string.Empty)"></textarea></label>
-        <p>One item per line.@(Suggestions(name, text).Count > 0 ? " Add from the subtasks:" : "")</p>
-        <div>
-            @foreach (var title in Suggestions(name, text))
-            {
-                <button type="button" class="quiet" @onclick="() => set(string.Join('\n', DailyReportReader.Lines(text).Append(title)))">@title</button>
-            }
-        </div>
-    </div>;
+    RenderFragment Days(WorkDraft item, string title) => @<div class="days">@Day("Yesterday", draft.Yesterday, item, title)@Day("Today", draft.Today, item, title)</div>;
+
+    RenderFragment Day(string name, List<WorkDraft> list, WorkDraft item, string title) =>
+        @<button type="button" aria-pressed="@(list.Contains(item) ? "true" : "false")" aria-label="@name: @title" @onclick="() => { if (!list.Remove(item)) list.Add(item); }">@name</button>;
+
+    RenderFragment RemoveButton(string label, Action remove) =>
+        @<button type="button" class="icon" title="Remove" aria-label="@label" @onclick="remove"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" /></svg></button>;
 }

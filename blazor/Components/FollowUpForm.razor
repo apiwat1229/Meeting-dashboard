@@ -5,13 +5,8 @@
     <DeleteQuestion>Delete this follow-up@(PhotoCount switch { 0 => "", 1 => " and its photo", _ => $" and its {PhotoCount} photos" }) from this day’s report? This cannot be undone.</DeleteQuestion>
     <ChildContent>
         <label class="wide">What needs follow-up<input required minlength="3" maxlength="180" @bind="draft.Title" /></label>
-        <label class="half">Severity
-            <select @bind="draft.Severity">
-                <option value="@Severity.High">High</option><option value="@Severity.Medium">Medium</option>
-                @if (Issue?.Severity == Severity.Low) { <option value="@Severity.Low">Low</option> }
-            </select>
-        </label>
-        @if (Issue is not null) { <label class="half">State<select @bind="draft.State"><option value="@IssueState.Open">Open</option><option value="@IssueState.Closed">Closed</option></select></label> }
+        <Segments Class="half" Label="Severity" Options="@(Issue?.Severity == Severity.Low ? [(Severity.Low, "Low", null), .. Severities] : Severities)" @bind-Value="draft.Severity" />
+        @if (Issue is not null) { <Segments Class="half" Label="State" Options="States" @bind-Value="draft.State" /> }
         <label class="wide">Next step<textarea rows="2" maxlength="500" @bind="draft.NextStep"></textarea></label>
         <label class="wide">Details<textarea rows="3" maxlength="1000" @bind="draft.Detail"></textarea></label>
         <label class="wide">Prevention<textarea rows="2" maxlength="1000" @bind="draft.Prevention"></textarea></label>
@@ -29,6 +24,9 @@
 </EditorDialog>
 
 @code {
+    static readonly (Severity, string, string?)[] Severities = [(Severity.Medium, "Medium", "warn"), (Severity.High, "High", "bad")];
+    static readonly (IssueState, string, string?)[] States = [(IssueState.Open, "Open", null), (IssueState.Closed, "Closed", "good")];
+
     /// <summary>Null to add a follow-up.</summary>
     [Parameter] public Issue? Issue { get; set; }
     [Parameter] public int PhotoCount { get; set; }

@@ -1,0 +1,25 @@
+@* One line of text that grows, so a long name is never cut off *@
+<textarea @ref="element" class="line-text" rows="1" aria-label="@Label" placeholder="@Placeholder" maxlength="@MaxLength" minlength="@MinLength" required="@Required"
+          onkeydown="if (event.key === 'Enter' && !event.isComposing) event.preventDefault()" value="@Value" @onchange="Changed"></textarea>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter, EditorRequired] public int MaxLength { get; set; }
+    [Parameter] public int? MinLength { get; set; }
+    [Parameter] public bool Required { get; set; }
+    /// <summary>Puts the cursor here when the line appears.</summary>
+    [Parameter] public bool Focus { get; set; }
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    ElementReference element;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Focus) await element.FocusAsync();
+    }
+
+    // Pasted text can still have line breaks, and these names are stored as one line.
+    Task Changed(ChangeEventArgs change) => ValueChanged.InvokeAsync(string.Join(' ', DailyReportReader.Lines((string?)change.Value)));
+}

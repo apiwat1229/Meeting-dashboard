@@ -3,12 +3,12 @@
 <EditorDialog Title="@($"Edit {(Section == Section.Yesterday ? "yesterday" : "today")} activities")" Date="Date" SaveLabel="Save activities" SavedMessage="Activities saved" Narrow
               Save="user => Writer.SaveActivitiesAsync(user, DepartmentId, Date, Section, drafts, removed)" OnClosed="OnClosed">
     <div class="wide">
-        @if (drafts.Count == 0) { <p class="nothing">No activities. Saving now leaves this list empty.</p> }
+        <p class="hint">@(drafts.Count == 0 ? "No activities. Saving now leaves this list empty." : "Tick what is done.")</p>
         @foreach (var item in drafts)
         {
-            <div class="activity-row" @key="item">
-                <input aria-label="Activity" placeholder="Activity" maxlength="220" @bind="item.Content" />
-                <label class="check"><input type="checkbox" aria-label="Done: @item.Content" @bind="item.Completed" />Done</label>
+            <div class="activity-row @(item.Completed ? "is-done" : null)" @key="item">
+                <input type="checkbox" class="tick" aria-label="Done: @(item.Content == "" ? "new activity" : item.Content)" @bind="item.Completed" />
+                <LineText Label="Activity" Placeholder="Describe the activity" MaxLength="220" Focus="@(item == added)" @bind-Value="item.Content" />
                 @if (!item.CarriedOver)
                 {
                     <button type="button" class="icon" title="Remove activity" aria-label="Remove activity @item.Content" @onclick="() => Remove(item)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" /></svg></button>
@@ -16,7 +16,7 @@
                 else { <p class="hint">Unfinished from yesterday. To remove it, edit yesterday activities.</p> }
             </div>
         }
-        <button type="button" class="quiet" @onclick="() => drafts.Add(new())">Add activity</button>
+        <button type="button" class="quiet" @onclick="() => drafts.Add(added = new())">Add activity</button>
         @if (removed.Count(List.Photos.Contains) is > 0 and var photos)
         {
             <p class="notice" role="alert">@(photos == 1 ? "1 removed activity has photos. They are" : $"{photos} removed activities have photos. They are") deleted too when you save.</p>
@@ -32,6 +32,7 @@
     [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
 
     List<ActivityDraft> drafts = [];
+    ActivityDraft? added;
     readonly HashSet<int> removed = [];
 
     protected override void OnInitialized()
