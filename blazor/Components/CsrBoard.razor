@@ -35,11 +35,12 @@
                 {
                     <li>
                         <span>5.@(index + 1)</span>
-                        <div>@issue.Title
+                        <div><button type="button" class="open" @onclick="() => OnShowFollowUp.InvokeAsync(issue)">@issue.Title</button>
                             @if (issue.NextStep != "") { <small>Next step: @issue.NextStep</small> }
                             @if (Items.FirstOrDefault(a => a.Id == issue.RelatedActivityId) is { } related) { <small>Activity: @related.Content</small> }
                         </div>
                         <em class="@(issue.State == IssueState.Closed ? "good" : issue.Severity == Severity.High ? "bad" : "warn")">@(issue.State == IssueState.Closed ? "Closed" : issue.Severity == Severity.High ? "High" : "Open")</em>
+                        <PhotoButton Name="@issue.Title" Count="Report.IssuePhotos[issue.Id].Count()" OnClick="() => OnShowFollowUp.InvokeAsync(issue)" />
                         @if (Report.Exists) { <EditButton Label="@($"Edit follow-up {issue.Title}")" OnClick="() => OnEditFollowUp.InvokeAsync(issue)" /> }
                     </li>
                 }
@@ -85,6 +86,7 @@
     [Parameter, EditorRequired] public EventCallback<Activity> OnShow { get; set; }
     [Parameter, EditorRequired] public EventCallback<ProjectView?> OnEditProgram { get; set; }
     [Parameter, EditorRequired] public EventCallback<Issue?> OnEditFollowUp { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Issue> OnShowFollowUp { get; set; }
 
     readonly HashSet<WorkArea> expanded = [];
     List<PhotoActivity> history = [];

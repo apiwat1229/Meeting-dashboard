@@ -297,6 +297,15 @@ button.cell:is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--navy); 
 .photos footer label:focus-within { outline: 3px solid #f5ad36; outline-offset: 2px; }
 .photos footer label input { position: absolute; inset: 0; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
 .photos footer .is-busy { opacity: .45; }
+.photos .phase { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: end; gap: .5rem 1.5rem; padding-bottom: .4rem; }
+.phase fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; }
+.phase legend { padding: 0; }
+.photos .phase label { display: block; min-height: 0; padding: 0; cursor: auto; }
+.photos .phase label:focus-within { outline: 0; }
+.photos .phase .check { display: flex; min-height: 2.6rem; cursor: pointer; }
+.photos .phase label input { position: static; opacity: 1; margin-top: .3rem; min-height: 2.6rem; cursor: auto; }
+.photos .phase .check input { width: 1.15rem; min-height: 1.15rem; margin: 0; cursor: pointer; }
+.phase > label { flex: 1 1 18rem; }
 
 /* 2 to 7: two rows, three columns each, divided by a line */
 .band { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

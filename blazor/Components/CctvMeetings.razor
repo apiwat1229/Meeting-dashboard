@@ -37,7 +37,7 @@
         <ol class="lines">
             @foreach (var (item, index) in Cases.Select((item, index) => (item, index)))
             {
-                <li><span>6.@(index + 1)</span><div><button type="button" class="open" @onclick="() => OnShowCase.InvokeAsync(item)">@item.Title</button></div><PhotoButton Name="@item.Title" Count="Photos[item.Id].Count()" OnClick="() => OnShowCase.InvokeAsync(item)" /><EditButton Label="@($"Edit case {item.Title}")" OnClick="() => OnEditCase.InvokeAsync(item)" /></li>
+                <li><span>6.@(index + 1)</span><div><button type="button" class="open" @onclick="() => OnShowCase.InvokeAsync(item)">@item.Title</button></div><em class="@CaseStatus.Of(item).Tone">@CaseStatus.Of(item).Name</em><PhotoButton Name="@item.Title" Count="Photos[item.Id].Count()" OnClick="() => OnShowCase.InvokeAsync(item)" /><EditButton Label="@($"Edit case {item.Title}")" OnClick="() => OnEditCase.InvokeAsync(item)" /></li>
             }
         </ol>
     }

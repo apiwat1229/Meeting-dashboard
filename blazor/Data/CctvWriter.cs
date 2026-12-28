@@ -37,7 +37,15 @@ public class CaseDraft
     public string? Id { get; init; }
     public string Title { get; set; } = "";
     public DateOnly? MeetingDate { get; set; }
+    public string Status { get; set; } = "IN_PROGRESS";
     public string Detail { get; set; } = "";
+}
+
+public static class CaseStatus
+{
+    /// <summary>Every status in the order to choose from, with its name on the page and its colour.</summary>
+    public static readonly (string Value, string Name, string? Tone)[] All = [("IN_PROGRESS", "In progress", null), ("FOLLOW_UP", "Follow-up", "warn"), ("READY", "Ready", "good")];
+    public static (string Value, string Name, string? Tone) Of(MeetingCase item) => All.First(s => s.Value == item.Status);
 }
 
 /// <summary>Saves CCTV meetings and cases with the same limits as saveCctvOperationsAction in src/app/actions.ts. Meetings belong to one day. Cases belong to the department and show on every day.</summary>
@@ -65,6 +73,7 @@ public class CctvWriter(IDbContextFactory<DashboardDb> factory, PhotoStore photo
         var (title, detail) = (draft.Title.Trim(), draft.Detail.Trim());
         if (title.Length is < 1 or > 180) return "Enter a title of up to 180 characters.";
         if (detail.Length > 4000) return "Details can have up to 4,000 characters.";
+        if (!CaseStatus.All.Any(s => s.Value == draft.Status)) return "Choose a status.";
         MeetingCase? row;
         if (draft.Id is null)
         {
@@ -78,7 +87,7 @@ public class CctvWriter(IDbContextFactory<DashboardDb> factory, PhotoStore photo
             row = await db.Cases.SingleOrDefaultAsync(c => c.Id == draft.Id && c.DepartmentId == departmentId);
             if (row is null) return Gone;
         }
-        (row.Title, row.Detail, row.MeetingDate, row.UpdatedAt) = (title, detail, draft.MeetingDate, DateTime.UtcNow);
+        (row.Title, row.Detail, row.MeetingDate, row.Status, row.UpdatedAt) = (title, detail, draft.MeetingDate, draft.Status, DateTime.UtcNow);
         await db.SaveChangesAsync();
         return null;
     });

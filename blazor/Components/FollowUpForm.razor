@@ -2,7 +2,7 @@
 
 <EditorDialog Title="@(Issue is null ? "Add follow-up" : "Edit follow-up")" Date="Date" SaveLabel="@(Issue is null ? "Add follow-up" : "Save follow-up")" SavedMessage="@(Issue is null ? "Follow-up added" : "Follow-up saved")" Narrow
               Save="user => Writer.SaveFollowUpAsync(user, DepartmentId, Date, draft)" Delete="@(Issue is null ? null : user => Writer.DeleteFollowUpAsync(user, DepartmentId, Date, Issue.Id))" ItemKind="follow-up" OnClosed="OnClosed">
-    <DeleteQuestion>Delete this follow-up from this day’s report? This cannot be undone.</DeleteQuestion>
+    <DeleteQuestion>Delete this follow-up@(PhotoCount switch { 0 => "", 1 => " and its photo", _ => $" and its {PhotoCount} photos" }) from this day’s report? This cannot be undone.</DeleteQuestion>
     <ChildContent>
         <label class="wide">What needs follow-up<input required minlength="3" maxlength="180" @bind="draft.Title" /></label>
         <label class="half">Severity
@@ -24,12 +24,14 @@
                 <select @bind="draft.ProjectId"><option value="">None</option>@foreach (var item in Report.Projects) { <option value="@item.Row.Id">@item.Row.Name</option> }</select>
             </label>
         }
+        @if (Issue is null) { <p class="wide hint">You can add photos after the follow-up is added.</p> }
     </ChildContent>
 </EditorDialog>
 
 @code {
     /// <summary>Null to add a follow-up.</summary>
     [Parameter] public Issue? Issue { get; set; }
+    [Parameter] public int PhotoCount { get; set; }
     [Parameter, EditorRequired] public DailyReport Report { get; set; } = null!;
     [Parameter, EditorRequired] public int DepartmentId { get; set; }
     [Parameter, EditorRequired] public DateOnly Date { get; set; }

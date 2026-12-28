@@ -15,7 +15,9 @@
             }
             @foreach (var (issue, index) in List.Issues.Select((issue, index) => (issue, index)))
             {
-                <li><span>@Number.@(List.Items.Count + index + 1)</span><div>@issue.Title<small>Issue</small></div><em class="@(issue.State == IssueState.Closed ? "good" : issue.Severity == Severity.High ? "bad" : "warn")">@(issue.State == IssueState.Closed ? "Done" : issue.Severity.ToString())</em></li>
+                <li><span>@Number.@(List.Items.Count + index + 1)</span><div>@issue.Title<small>Issue</small></div><em class="@(issue.State == IssueState.Closed ? "good" : issue.Severity == Severity.High ? "bad" : "warn")">@(issue.State == IssueState.Closed ? "Done" : issue.Severity.ToString())</em>
+                    <PhotoButton Name="@issue.Title" Count="IssuePhotos[issue.Id].Count()" OnClick="() => OnIssuePhotos.InvokeAsync(issue)" />
+                </li>
             }
         </ul>
     }
@@ -29,4 +31,6 @@
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public EventCallback OnEdit { get; set; }
     [Parameter, EditorRequired] public EventCallback<Activity> OnPhotos { get; set; }
+    [Parameter, EditorRequired] public ILookup<int, Photo> IssuePhotos { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback<Issue> OnIssuePhotos { get; set; }
 }
