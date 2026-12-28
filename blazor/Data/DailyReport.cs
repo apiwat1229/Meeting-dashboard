@@ -1,0 +1,85 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+
+namespace MeetingDashboard.Data;
+
+public enum ScheduleState { OnSchedule, Rescheduled, Attention, Delayed, Complete }
+
+public record ProjectView(Project Row, ScheduleState State, int Progress, List<DateOnly> EarlierFinishes, List<ProjectTask> Tasks);
+public record ActivityList(List<Activity> Items, List<Issue> Issues, HashSet<int> WithPhotos);
+public record FocusView(string Name, List<string> Tasks);
+public record DailyReport(
+    List<ProjectView> Projects, ActivityList Yesterday, ActivityList Today, List<FocusView> Focus, List<string> FocusNotes,
+    List<ServiceStatus> Services, ReportSettings? Settings, List<Announcement> Announcements, bool Exists);
+
+/// <summary>Reads one department's report for one day, with the same rules as src/lib/data.ts.</summary>
+public class DailyReportReader(IDbContextFactory<DashboardDb> factory)
+{
+    static readonly string[] ServiceKeys = ["file-share", "payroll", "backup-system", "log-tracking", "solar-dashboard"];
+
+    /// <summary>The one clock that decides which day it is. Tests replace it.</summary>
+    public static TimeProvider Clock { get; set; } = TimeProvider.System;
+    public static DateTime Now => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(Clock.GetUtcNow().UtcDateTime, "Asia/Bangkok");
+    public static DateOnly Today => DateOnly.FromDateTime(Now);
+
+    public async Task<DailyReport> ReadAsync(int departmentId, DateOnly date)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+
+        var projects = await db.Projects.Where(p => p.DepartmentId == departmentId && p.ReportDate == date).OrderBy(p => p.SortOrder).ThenBy(p => p.Id).ToListAsync();
+        var tasks = await db.Tasks.Where(t => t.DepartmentId == departmentId && t.ReportDate == date).OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToListAsync();
+        var changes = await (
+            from change in db.Changes
+            join project in db.Projects on change.ProjectId equals project.Id
+            where change.DepartmentId == departmentId && change.ReportDate <= date && (change.Field == "startDate" || change.Field == "endDate")
+            orderby change.ReportDate, change.ChangedAt, change.Id
+            select new { project.SeriesId, change.Field, change.OldValue, change.NewValue }).ToListAsync();
+        var activities = await db.Activities.Where(a => a.DepartmentId == departmentId && a.ReportDate == date).OrderBy(a => a.SortOrder).ThenBy(a => a.Id).ToListAsync();
+        var withPhotos = (await db.Media.Where(m => db.Activities.Any(a => a.Id == m.ActivityId && a.DepartmentId == departmentId && a.ReportDate == date)).Select(m => m.ActivityId!.Value).ToListAsync()).ToHashSet();
+        var issues = await db.Issues.Where(i => i.DepartmentId == departmentId && i.ReportDate == date).OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToListAsync();
+        var services = await db.Services.Where(s => s.DepartmentId == departmentId && s.ReportDate == date && ServiceKeys.Contains(s.Key)).ToListAsync();
+        var settingsId = $"{departmentId}:{date:yyyy-MM-dd}";
+        var settings = await db.Settings.SingleOrDefaultAsync(s => s.Id == settingsId);
+        var announcements = await db.Announcements.Where(a => a.DepartmentId == departmentId).OrderBy(a => a.Id).ToListAsync();
+
+        var projectViews = projects.Select(project =>
+        {
+            var own = changes.Where(c => c.SeriesId == project.SeriesId).ToList();
+            // Going from one date to another is a reschedule. Setting a date for the first time is not.
+            var rescheduled = own.GroupBy(c => c.Field).Any(field => field.SkipWhile(c => c.OldValue is null).Any(c => c.OldValue != c.NewValue));
+            var complete = project.Progress >= 100 || project.Status == ProjectState.Finish;
+            var state = complete ? ScheduleState.Complete
+                : project.EndDate < date ? ScheduleState.Delayed
+                : project.Status == ProjectState.Delay && !rescheduled ? ScheduleState.Delayed
+                : project.Status == ProjectState.Attention ? ScheduleState.Attention
+                : rescheduled ? ScheduleState.Rescheduled : ScheduleState.OnSchedule;
+            var earlier = own.Where(c => c.Field == "endDate" && c.OldValue is not null)
+                .Select(c => DateOnly.ParseExact(c.OldValue!, "yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .Where(end => end != project.EndDate).ToList();
+            return new ProjectView(project, state, complete ? 100 : project.Progress, earlier, tasks.Where(t => t.ProjectId == project.Id).ToList());
+        }).ToList();
+
+        // Unfinished work from yesterday is also today's work, and OTHER is an old name for TODAY.
+        var yesterday = activities.Where(a => a.Section == Section.Yesterday).ToList();
+        var today = activities.Where(a => a.Section != Section.Yesterday || !a.Completed).ToList();
+        List<Issue> Related(Section section) => issues.Where(issue =>
+        {
+            var related = issue.RelatedActivityId is { } id ? activities.FirstOrDefault(a => a.Id == id)?.Section : issue.RelatedSection;
+            return (related == Section.Other ? Section.Today : related) == section;
+        }).ToList();
+
+        var focusProjects = Ids(settings?.FocusProjectIds);
+        var focusTasks = Ids(settings?.FocusTaskIds);
+        var focus = projectViews.Where(p => focusProjects.Contains(p.Row.Id))
+            .Select(p => new FocusView(p.Row.Name, p.Tasks.Where(t => focusTasks.Contains(t.Id)).Select(t => t.Title).ToList())).ToList();
+
+        return new DailyReport(projectViews, new(yesterday, Related(Section.Yesterday), withPhotos), new(today, Related(Section.Today), withPhotos), focus, Lines(settings?.FocusNotes),
+            services.OrderBy(s => Array.IndexOf(ServiceKeys, s.Key)).ToList(), settings, announcements,
+            await db.Days.AnyAsync(d => d.DepartmentId == departmentId && d.ReportDate == date));
+    }
+
+    public static List<string> Lines(string? text) => (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    public static HashSet<int> Ids(string? json) => JsonSerializer.Deserialize<HashSet<int>>(json ?? "[]")!;
+}

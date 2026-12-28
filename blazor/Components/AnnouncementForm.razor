@@ -1,0 +1,25 @@
+@inject SectionWriter Writer
+
+<EditorDialog Title="@(draft.Id is null ? "Add announcement" : "Edit announcement")" SaveLabel="@(draft.Id is null ? "Add announcement" : "Save announcement")" SavedMessage="@(draft.Id is null ? "Announcement added" : "Announcement saved")" Narrow
+              Save="user => Writer.SaveAnnouncementAsync(user, DepartmentId, draft)" Delete="@(draft.Id is { } id ? user => Writer.DeleteAnnouncementAsync(user, DepartmentId, id) : null)" ItemKind="announcement" OnClosed="OnClosed">
+    <DeleteQuestion>Delete <strong>@Announcement!.Topic</strong> from every day? This cannot be undone.</DeleteQuestion>
+    <ChildContent>
+        <p class="wide hint">An announcement shows on every day’s report until you delete it.</p>
+        <label class="wide">Topic<input required maxlength="180" autofocus @bind="draft.Topic" /></label>
+        <label class="wide">Details<textarea rows="4" maxlength="4000" @bind="draft.Detail"></textarea></label>
+        <label class="wide">Responsible<input maxlength="120" @bind="draft.Responsible" /></label>
+    </ChildContent>
+</EditorDialog>
+
+@code {
+    [Parameter] public Announcement? Announcement { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    AnnouncementDraft draft = new();
+
+    protected override void OnInitialized()
+    {
+        if (Announcement is { } a) draft = new() { Id = a.Id, Topic = a.Topic, Detail = a.Detail, Responsible = a.Responsible };
+    }
+}

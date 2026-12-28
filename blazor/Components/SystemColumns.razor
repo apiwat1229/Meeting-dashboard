@@ -1,0 +1,52 @@
+<section>
+    <div class="system-head"><h2><span>5.</span> Network and server</h2><em class="@network.Tone">@network.Text</em>@if (CanEdit && Services.Count > 0) { <EditButton Label="Edit network and server" OnClick="OnEditNetwork" /> }</div>
+    @if (Services.Count == 0)
+    {
+        <p class="nothing">No services in this day’s report.</p>
+    }
+    <ul class="services">
+        @foreach (var service in Services)
+        {
+            <li class="service-@service.Status.ToLowerInvariant()"><strong>@service.Label</strong><span>@(service.Status switch { "NORMAL" => "Normal", "ABNORMAL" => service.Reason == "" ? "Abnormal" : service.Reason, _ => "Not set" })</span>@if (service.Status == "ABNORMAL" && service.Detail != "") { <small>@service.Detail</small> }</li>
+        }
+    </ul>
+</section>
+<section>
+    <div class="system-head"><h2><span>6.</span> CCTV</h2><em class="@cctv.Tone">@cctv.Text</em>@if (CanEdit) { <EditButton Label="Edit CCTV" OnClick="OnEditCameras" /> }</div>
+    @if (Settings is null)
+    {
+        <p class="nothing">No CCTV status in this day’s report.</p>
+    }
+    else
+    {
+        <p class="cameras"><strong>@Settings.CameraCount</strong> cameras</p>
+        <dl class="camera-counts">
+            <div><dt>Faulty</dt><dd>@Settings.CamerasFaulty</dd></div>
+            <div><dt>Waiting for repair</dt><dd>@Settings.CamerasWaiting</dd></div>
+            <div><dt>Repairing</dt><dd>@Settings.CamerasRepairing</dd></div>
+            <div><dt>New installation</dt><dd>@Settings.CamerasInstalling</dd></div>
+        </dl>
+        @if (Settings.CameraFaultReason != "") { <p>@Settings.CameraFaultReason</p> }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<ServiceStatus> Services { get; set; } = [];
+    [Parameter] public ReportSettings? Settings { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnEditNetwork { get; set; }
+    [Parameter] public EventCallback OnEditCameras { get; set; }
+
+    (string Text, string Tone) network, cctv;
+
+    protected override void OnParametersSet()
+    {
+        var abnormal = Services.Count(s => s.Status == "ABNORMAL");
+        var unset = Services.Count(s => s.Status is not ("ABNORMAL" or "NORMAL"));
+        network = abnormal > 0 ? ($"{abnormal} abnormal", "bad")
+            : unset > 0 || Services.Count == 0 ? (unset == Services.Count ? "Not reported" : $"{unset} not set", "")
+            : ("Working normally", "good");
+        var attention = Settings is null ? 0 : Settings.CamerasFaulty + Settings.CamerasWaiting + Settings.CamerasRepairing + Settings.CamerasInstalling;
+        cctv = Settings is null or { CameraCount: 0 } ? ("Not reported", "") : attention > 0 ? ($"{attention} need attention", "warn") : ("Working normally", "good");
+    }
+}

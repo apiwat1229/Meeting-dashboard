@@ -1,0 +1,48 @@
+@inject SectionWriter Writer
+
+<EditorDialog Title="@($"Edit {(Section == Section.Yesterday ? "yesterday" : "today")} activities")" Date="Date" SaveLabel="Save activities" SavedMessage="Activities saved" Narrow
+              Save="user => Writer.SaveActivitiesAsync(user, DepartmentId, Date, Section, drafts, removed)" OnClosed="OnClosed">
+    <div class="wide">
+        @if (drafts.Count == 0) { <p class="nothing">No activities. Saving now leaves this list empty.</p> }
+        @foreach (var item in drafts)
+        {
+            <div class="activity-row" @key="item">
+                <input aria-label="Activity" placeholder="Activity" maxlength="220" @bind="item.Content" />
+                <label class="check"><input type="checkbox" aria-label="Done: @item.Content" @bind="item.Completed" />Done</label>
+                @if (!item.CarriedOver)
+                {
+                    <button type="button" class="icon" title="Remove activity" aria-label="Remove activity @item.Content" @onclick="() => Remove(item)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v3.5M9 7v3.5" /></svg></button>
+                }
+                else { <p class="hint">Unfinished from yesterday. To remove it, edit yesterday activities.</p> }
+            </div>
+        }
+        <button type="button" class="quiet" @onclick="() => drafts.Add(new())">Add activity</button>
+        @if (removed.Count(List.WithPhotos.Contains) is > 0 and var photos)
+        {
+            <p class="notice" role="alert">@(photos == 1 ? "1 removed activity has photos. They are" : $"{photos} removed activities have photos. They are") deleted too when you save.</p>
+        }
+    </div>
+</EditorDialog>
+
+@code {
+    [Parameter, EditorRequired] public Section Section { get; set; }
+    [Parameter, EditorRequired] public ActivityList List { get; set; } = null!;
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    List<ActivityDraft> drafts = [];
+    readonly HashSet<int> removed = [];
+
+    protected override void OnInitialized()
+    {
+        drafts = List.Items.Select(a => new ActivityDraft { Id = a.Id, Content = a.Content, Completed = a.Completed, CarriedOver = Section == Section.Today && a.Section == Section.Yesterday }).ToList();
+        if (drafts.Count == 0) drafts.Add(new());
+    }
+
+    void Remove(ActivityDraft item)
+    {
+        drafts.Remove(item);
+        if (item.Id is { } id) removed.Add(id);
+    }
+}

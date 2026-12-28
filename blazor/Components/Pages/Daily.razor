@@ -1,0 +1,176 @@
+@page "/dashboard/{Code}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IDbContextFactory<DashboardDb> Factory
+@inject DailyReportReader Reader
+@inject DayCopier Copier
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<PageTitle>@(department?.Name ?? "Daily status") daily status</PageTitle>
+
+@if (department is not null)
+{
+    <header class="bar">
+        <div>
+            <h1>@department.Name daily status and operations</h1>
+            <p>@date.ToString("dddd d MMMM yyyy")</p>
+        </div>
+        <nav aria-label="Report">
+            @if (departments.Count > 1)
+            {
+                <select aria-label="Department" @onchange="e => Open((string)e.Value!, date)">
+                    @foreach (var item in departments) { <option value="@item.Code" selected="@(item.Id == department.Id)">@item.Name</option> }
+                </select>
+            }
+            <div class="bar-date">
+                <button type="button" aria-label="Previous day" @onclick="() => Open(department.Code, date.AddDays(-1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button>
+                <input type="date" aria-label="Report date" value="@date.ToString("yyyy-MM-dd")" max="@last.ToString("yyyy-MM-dd")" @onchange="PickDate" />
+                <button type="button" aria-label="Next day" disabled="@(date >= last)" @onclick="() => Open(department.Code, date.AddDays(1))"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>
+            </div>
+            <button type="button" onclick="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">Full screen</button>
+            <form method="post" action="/logout" data-enhance="false"><button type="submit">Sign out</button></form>
+        </nav>
+    </header>
+
+    @if (department.Code == "CSR-GA")
+    {
+        <main class="page"><p class="nothing">The CSR &amp; GA page is not part of this trial yet.</p></main>
+    }
+    else if (report is not null)
+    {
+        <main class="page">
+            <ProjectBoard Projects="report.Projects" Date="date" CanEdit="report.Exists" OnEdit="project => (editing, edited) = (Form.Project, project)" />
+            <div class="band">
+                <ActivityColumn Number="2" Title="Yesterday activities" List="report.Yesterday" Empty="No activities recorded for yesterday." CanEdit="report.Exists" OnEdit="() => editing = Form.Yesterday" />
+                <ActivityColumn Number="3" Title="Today activities" List="report.Today" Empty="No activities planned for today." CanEdit="report.Exists" OnEdit="() => editing = Form.Today" />
+                <section class="focus">
+                    <div class="system-head"><h2><span>4.</span> Today’s focus</h2>@if (report.Exists) { <EditButton Label="Edit today’s focus" OnClick="() => editing = Form.Focus" /> }</div>
+                    @if (report.Focus.Count == 0 && report.FocusNotes.Count == 0)
+                    {
+                        <p class="nothing">No focus chosen for today.</p>
+                    }
+                    <ol>
+                        @foreach (var item in report.Focus)
+                        {
+                            <li><strong>@item.Name</strong>@foreach (var task in item.Tasks) { <span>@task</span> }</li>
+                        }
+                        @foreach (var note in report.FocusNotes) { <li><strong>@note</strong></li> }
+                    </ol>
+                </section>
+            </div>
+            <div class="band">
+                <SystemColumns Services="report.Services" Settings="report.Settings" CanEdit="report.Exists" OnEditNetwork="() => editing = Form.Network" OnEditCameras="() => editing = Form.Cameras" />
+                <section>
+                    <div class="system-head"><h2><span>7.</span> Other</h2><button type="button" class="add" @onclick="() => (editing, announcement) = (Form.Announcement, null)">Add announcement</button></div>
+                    @if (report.Announcements.Count == 0)
+                    {
+                        <p class="nothing">No announcements.</p>
+                    }
+                    else
+                    {
+                        <ul class="lines">
+                            @foreach (var item in report.Announcements)
+                            {
+                                <li><div><strong>@item.Topic</strong>@if (item.Detail != "") { <small>@item.Detail</small> }</div>@if (item.Responsible != "") { <em>@item.Responsible</em> }<EditButton Label="@($"Edit {item.Topic}")" OnClick="() => (editing, announcement) = (Form.Announcement, item)" /></li>
+                            }
+                        </ul>
+                    }
+                </section>
+            </div>
+        </main>
+        @switch (editing)
+        {
+            case Form.Project: <ProjectForm Project="edited" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Yesterday: <ActivityForm Section="Section.Yesterday" List="report.Yesterday" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Today: <ActivityForm Section="Section.Today" List="report.Today" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Focus: <FocusForm Projects="report.Projects" Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Network: <NetworkForm Services="report.Services" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Cameras: <CameraForm Settings="report.Settings" DepartmentId="department.Id" Date="date" OnClosed="FormClosed" /> break;
+            case Form.Announcement: <AnnouncementForm Announcement="announcement" DepartmentId="department.Id" OnClosed="FormClosed" /> break;
+        }
+    }
+    <p class="saved" role="status">@if (message is not null) { <span @key="messageId">@message</span> }</p>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "date")] string? DateText { get; set; }
+    [CascadingParameter] Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    readonly CancellationTokenSource left = new();
+    // The last day to open is tomorrow once its report exists, which is from 22:00.
+    DateOnly today, last, date;
+    Department? department;
+    List<Department> departments = [];
+    DailyReport? report;
+    ProjectView? edited;
+    Announcement? announcement;
+    Form editing;
+    string? message;
+    int messageId;
+
+    enum Form { None, Project, Yesterday, Today, Focus, Network, Cameras, Announcement }
+
+    // A screen that stays open moves on to the new day by itself, but never while someone is filling in a form.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(left.Token))
+            {
+                if (DailyReportReader.Today == today || editing != Form.None) continue;
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose() => left.Cancel();
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    async Task LoadAsync()
+    {
+        today = DailyReportReader.Today;
+        // Going to another day or department closes the form, so it can never save into the wrong report.
+        editing = Form.None;
+        var user = (await Authentication).User;
+        var own = user.FindFirst("department")!.Value;
+        await using (var db = await Factory.CreateDbContextAsync())
+            departments = await db.Departments.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.SortOrder).ThenBy(d => d.Name).ToListAsync();
+        // Administrators can open any department. Everyone else only sees their own.
+        if (!user.IsInRole("ADMIN")) departments = departments.Where(d => d.Code == own).ToList();
+
+        department = departments.FirstOrDefault(d => d.Code == Code);
+        if (department is null)
+        {
+            Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(own)}");
+            return;
+        }
+        await using (var db = await Factory.CreateDbContextAsync())
+            last = await db.Days.AnyAsync(d => d.DepartmentId == department.Id && d.ReportDate == today.AddDays(1)) ? today.AddDays(1) : today;
+        date = DateOnly.TryParseExact(DateText, "yyyy-MM-dd", out var asked) && asked <= last ? asked : today;
+        await Copier.EnsureAsync(department.Id, date);
+        report = await Reader.ReadAsync(department.Id, date);
+    }
+
+    async Task FormClosed(string? result)
+    {
+        editing = Form.None;
+        // Also after Cancel: the form may have reported that someone else changed the data.
+        report = await Reader.ReadAsync(department!.Id, date);
+        if (result is not null) (message, messageId) = (result, messageId + 1);
+    }
+
+    void PickDate(ChangeEventArgs change)
+    {
+        if (DateOnly.TryParseExact((string?)change.Value, "yyyy-MM-dd", out var picked)) Open(department!.Code, picked);
+    }
+
+    void Open(string code, DateOnly day) =>
+        Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(code)}{(day == today ? "" : $"?date={day:yyyy-MM-dd}")}");
+}

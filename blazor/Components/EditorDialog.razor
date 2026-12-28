@@ -1,0 +1,74 @@
+@using System.Security.Claims
+@inject IJSRuntime JS
+
+<dialog class="editor @(Narrow ? "narrow" : null)" @ref="dialog" aria-labelledby="editor-title" @onclose="Closed">
+    <form @onsubmit="() => Run(Save, SavedMessage)">
+        <header>
+            <h2 id="editor-title">@Title</h2>
+            @if (Date is { } date && date != DailyReportReader.Today) { <p>This changes the report for @date.ToString("dddd d MMMM yyyy") only. Later days stay as they are.</p> }
+        </header>
+        <div class="editor-body">@ChildContent</div>
+        <footer>
+            @if (error is not null) { <p class="login-error" role="alert">@error</p> }
+            @if (confirming)
+            {
+                <p role="alert">@DeleteQuestion</p>
+                <button type="button" @onclick="() => confirming = false">Keep @ItemKind</button>
+                <button type="button" class="danger" disabled="@busy" @onclick="() => Run(Delete!, DeletedMessage)">Delete @ItemKind</button>
+            }
+            else
+            {
+                @if (Delete is not null) { <button type="button" class="quiet danger-text" @onclick="() => (confirming, error) = (true, null)">Delete @ItemKind</button> }
+                <span></span>
+                <button type="button" @onclick="CloseDialog">Cancel</button>
+                <button type="submit" class="primary" disabled="@busy">@SaveLabel</button>
+            }
+        </footer>
+    </form>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string SaveLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string SavedMessage { get; set; } = "";
+    /// <summary>Saves the form. Returns an error to show, or null.</summary>
+    [Parameter, EditorRequired] public Func<ClaimsPrincipal, Task<string?>> Save { get; set; } = null!;
+    /// <summary>Called with a message after a change, or with null when the person cancels.</summary>
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+    /// <summary>The day this form changes, or null when the change is not for one day.</summary>
+    [Parameter] public DateOnly? Date { get; set; }
+    [Parameter] public bool Narrow { get; set; }
+    /// <summary>Set these three to offer deleting, such as “Delete project”.</summary>
+    [Parameter] public Func<ClaimsPrincipal, Task<string?>>? Delete { get; set; }
+    [Parameter] public string ItemKind { get; set; } = "";
+    [Parameter] public RenderFragment? DeleteQuestion { get; set; }
+    [CascadingParameter] Task<AuthenticationState> Authentication { get; set; } = null!;
+
+    ElementReference dialog;
+    string? error, done;
+    bool busy, confirming;
+
+    string DeletedMessage => $"{char.ToUpperInvariant(ItemKind[0])}{ItemKind[1..]} deleted";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("dashboard.openDialog", dialog);
+    }
+
+    // The browser closes the dialog (also for Escape), which returns focus to the button that opened it.
+    async Task CloseDialog() => await JS.InvokeVoidAsync("dashboard.closeDialog", dialog);
+    Task Closed() => OnClosed.InvokeAsync(done);
+
+    async Task Run(Func<ClaimsPrincipal, Task<string?>> change, string message)
+    {
+        if (busy) return;
+        busy = true;
+        error = await change((await Authentication).User);
+        busy = false;
+        confirming = false;
+        if (error is not null) return;
+        done = message;
+        await CloseDialog();
+    }
+}

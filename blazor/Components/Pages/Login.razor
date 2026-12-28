@@ -1,0 +1,48 @@
+@page "/login"
+@inject IDbContextFactory<DashboardDb> Factory
+@inject SessionCookie Cookie
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in - Daily status</PageTitle>
+
+<main class="login">
+    <header class="login-band">
+        <p>@DailyReportReader.Today.ToString("dddd d MMMM yyyy")</p>
+        <h1>Daily status and operations</h1>
+    </header>
+    <form class="login-form" method="post" @formname="login" @onsubmit="SignInAsync" data-enhance="false">
+        <AntiforgeryToken />
+        <h2>Sign in</h2>
+        @if (failed)
+        {
+            <p class="login-error" role="alert">That username and password don’t match an active account. Check both and try again.</p>
+        }
+        <label for="username">Username</label>
+        <input id="username" name="Username" value="@Username" autocomplete="username" required autofocus />
+        <label for="password">Password</label>
+        <input id="password" name="Password" type="password" autocomplete="current-password" required />
+        <button type="submit">Sign in</button>
+        <p class="login-help">Administrators sign in here too.</p>
+    </form>
+</main>
+
+@code {
+    [CascadingParameter] HttpContext Context { get; set; } = null!;
+    [SupplyParameterFromForm(FormName = "login")] string? Username { get; set; }
+    [SupplyParameterFromForm(FormName = "login")] string? Password { get; set; }
+    bool failed;
+
+    async Task SignInAsync()
+    {
+        await using var db = await Factory.CreateDbContextAsync();
+        var name = (Username ?? "").Trim().ToLowerInvariant();
+        var user = await db.Users.AsNoTracking().Include(u => u.Department).SingleOrDefaultAsync(u => u.Username == name);
+        if (user is not { IsActive: true, Department.IsActive: true } || !PasswordHash.Verify(Password ?? "", user.PasswordHash))
+        {
+            failed = true;
+            return;
+        }
+        Cookie.Write(Context, user.Id);
+        Navigation.NavigateTo($"/dashboard/{Uri.EscapeDataString(user.Department.Code)}");
+    }
+}

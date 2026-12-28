@@ -1,0 +1,63 @@
+@inject SectionWriter Writer
+
+<EditorDialog Title="Edit today’s focus" Date="Date" SaveLabel="Save focus" SavedMessage="Focus saved" Narrow
+              Save="user => Writer.SaveFocusAsync(user, DepartmentId, Date, projects, tasks, notes)" OnClosed="OnClosed">
+    <fieldset class="wide">
+        <legend>Projects and subtasks</legend>
+        @if (Projects.Count == 0) { <p class="nothing">No projects in this day’s report.</p> }
+        @foreach (var project in Projects)
+        {
+            <div class="focus-pick">
+                <label class="check"><input type="checkbox" checked="@projects.Contains(project.Row.Id)" @onchange="e => PickProject(project, (bool)e.Value!)" />@project.Row.Name</label>
+                <div>
+                    @foreach (var task in project.Tasks)
+                    {
+                        <label class="check"><input type="checkbox" checked="@tasks.Contains(task.Id)" @onchange="e => PickTask(task, (bool)e.Value!)" />@task.Title@(task.Status == TaskState.Done ? " (done)" : "")</label>
+                    }
+                </div>
+            </div>
+        }
+    </fieldset>
+    <label class="wide">Other items<textarea rows="3" maxlength="2000" @bind="notes"></textarea><span class="hint">One item per line.</span></label>
+</EditorDialog>
+
+@code {
+    [Parameter, EditorRequired] public List<ProjectView> Projects { get; set; } = [];
+    [Parameter] public ReportSettings? Settings { get; set; }
+    [Parameter, EditorRequired] public int DepartmentId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string?> OnClosed { get; set; }
+
+    HashSet<int> projects = [], tasks = [];
+    string notes = "";
+
+    protected override void OnInitialized()
+    {
+        // Saved ids can point to projects and subtasks that were deleted since.
+        projects = DailyReportReader.Ids(Settings?.FocusProjectIds);
+        projects.IntersectWith(Projects.Select(p => p.Row.Id));
+        tasks = DailyReportReader.Ids(Settings?.FocusTaskIds);
+        tasks.IntersectWith(Projects.Where(p => projects.Contains(p.Row.Id)).SelectMany(p => p.Tasks).Select(t => t.Id));
+        notes = Settings?.FocusNotes ?? "";
+    }
+
+    void PickProject(ProjectView project, bool chosen)
+    {
+        if (chosen) projects.Add(project.Row.Id);
+        else
+        {
+            projects.Remove(project.Row.Id);
+            tasks.ExceptWith(project.Tasks.Select(t => t.Id));
+        }
+    }
+
+    void PickTask(ProjectTask task, bool chosen)
+    {
+        if (!chosen) tasks.Remove(task.Id);
+        else
+        {
+            tasks.Add(task.Id);
+            projects.Add(task.ProjectId);
+        }
+    }
+}
